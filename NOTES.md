@@ -4,6 +4,8 @@
 
 The code, tests and docs were drafted with Claude. The design choices were discussed first: one service, the confirmation gate in code, and rules that hold under either reading of the brief's open questions.
 
+The web design was made in Google Stitch, then built in React by Claude against the real API. Three cuisine illustrations (North Indian, South Indian, Street Food) come from Stitch; the other five are simple drawings by Claude. Parts of the design the API cannot support were left out rather than faked.
+
 _Add here, in your own words: what you checked yourself, what you changed, and what you rejected._
 
 ## What broke, and the fix
@@ -34,6 +36,5 @@ A second agent that had not seen the code being written attacked the running app
 
 ## Not yet verified
 
-- Genie with a real model (tests use a scripted one).
-- The Docker image build.
+- The full 40-request eval with a real model. A few chats were tried by hand with `gemini-3.5-flash-lite`; the tests use a scripted model.
 - The deployed app, and Claude or Cursor connected to it.

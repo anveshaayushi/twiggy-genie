@@ -14,7 +14,7 @@ curl -X POST https://YOUR-APP/api/eval/token -H 'Content-Type: application/json'
 # {"token":"twg_..."}
 ```
 
-`diet` is `veg`, `jain`, `eggetarian` or `nonveg`. Each call creates a new user. You can also sign up in the web app and press **Copy token**.
+`diet` is `veg`, `jain`, `eggetarian` or `nonveg`. Each call creates a new user. You can also sign up in the web app, open **Connect** and press **Copy token**.
 
 ## Connect an MCP client
 

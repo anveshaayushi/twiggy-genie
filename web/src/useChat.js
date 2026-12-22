@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from "react";
+import { events } from "./api.js";
+
+// One turn = the user's message and everything Genie did about it.
+const newTurn = (you) => ({ you, steps: [], text: "", preview: null, order: null, second: null, refused: null, error: null, done: false });
+
+// Confirmation ids and override codes are for the server, not the screen: they never enter the UI state.
+function clean({ confirmation_id, override_code, next_step, ...rest }) {
+  return rest;
+}
+
+function reduce(turn, event, rev) {
+  const steps = turn.steps;
+  switch (event.type) {
+    case "token":
+      // After a preview, order or refusal the server repeats it as text. The cards already say it.
+      return turn.preview || turn.order || turn.second || turn.refused ? turn : { ...turn, text: turn.text + event.text };
+    case "retract":
+      return { ...turn, text: "" };
+    case "tool_call":
+      return { ...turn, steps: [...steps, { name: event.name, args: clean(event.arguments), ok: undefined }] };
+    case "tool_result": {
+      const at = steps.findLastIndex((s) => s.name === event.name && s.ok === undefined);
+      const result = clean(event.result ?? {});
+      const next = { ...turn, steps: steps.map((s, n) => (n === at ? { ...s, ok: event.ok, result } : s)) };
+      if (event.name === "place_order" && !event.ok) {
+        next[result.error === "extra_confirmation_required" ? "second" : "refused"] = { ...result, rev };
+      }
+      return next;
+    }
+    case "preview":
+      return { ...turn, preview: { ...clean(event.preview), rev } };
+    case "order":
+      return { ...turn, order: event.order };
+    case "error":
+      return { ...turn, error: event.message };
+    default:
+      return turn;
+  }
+}
+
+const KEY = "genie-chat";
+function restore(token) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY));
+    if (saved?.owner !== token.slice(-8)) return [];
+    return saved.turns.map((t) => (t.done ? t : { ...t, done: true, error: "This reply was interrupted. Check your cart, as some changes may have been saved." }));
+  } catch {
+    return [];
+  }
+}
+
+export function useChat({ token, rev, onCart, onOrder, onSettled, onExpired }) {
+  const [turns, setTurns] = useState(() => restore(token));
+  const [busy, setBusy] = useState(false);
+  const working = useRef(false); // state is too slow to stop a double click
+
+  // The server remembers the conversation but cannot list it, so this tab keeps its own copy for a reload.
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify({ owner: token.slice(-8), turns }));
+    } catch { /* private window or full */ }
+  }, [turns, token]);
+
+  const last = (change) => setTurns((list) => [...list.slice(0, -1), change(list.at(-1))]);
+
+  async function send(message) {
+    const text = message.trim();
+    if (!text || working.current) return;
+    working.current = true;
+    setBusy(true);
+    setTurns((list) => [...list, newTurn(text)]);
+    try {
+      await events("/api/chat", {
+        token,
+        body: { message: text },
+        onEvent(event) {
+          if (event.type === "tool_result" && event.name === "add_to_cart" && event.ok) onCart(event.result);
+          if (event.type === "order") onOrder(event.order);
+          const now = rev.current; // read now: React may run the update later
+          last((turn) => reduce(turn, event, now));
+        },
+      });
+    } catch (err) {
+      if (err.status === 401) onExpired();
+      last((turn) => ({ ...turn, error: "The connection was lost. Check your cart, as some changes may have been saved." }));
+    } finally {
+      last((turn) => ({ ...turn, done: true }));
+      working.current = false;
+      setBusy(false);
+      onSettled();
+    }
+  }
+
+  return { turns, busy, send, clear: () => setTurns([]) };
+}

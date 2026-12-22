@@ -1,0 +1,475 @@
+import { useEffect, useRef, useState } from "react";
+import { events } from "./api.js";
+import { CartCard, PreviewCard, SecondYes } from "./Order.jsx";
+import { ALLERGENS, CITIES, DIETS, STAGES, STATUS, clock, friendly, itemCount, rupees, shortId, tracked, without, words } from "./lib.js";
+import { useMenu, useStore } from "./store.js";
+import { AllergenPicker, AllergenRow, CuisineArt, Dialog, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
+
+// ---------------------------------------------------------------- Cart and preview
+
+export function CartPage({ review }) {
+  const { cart, call, rev, revNow, go, placed, refreshCart, chat } = useStore();
+  const [preview, setPreview] = useState(null);
+  const [phase, setPhase] = useState("idle"); // idle | reviewing | placing
+  const [second, setSecond] = useState(null);
+  const [problem, setProblem] = useState(null);
+  const secret = useRef({}); // confirmation id and override code: sent back to the server, never shown
+
+  async function startReview() {
+    setPhase("reviewing");
+    setProblem(null);
+    setSecond(null);
+    try {
+      const { confirmation_id, ...rest } = await call("/api/orders/preview", { method: "POST", body: {} });
+      secret.current = { confirmation_id };
+      setPreview({ ...rest, rev: revNow() });
+    } catch (err) {
+      setPreview(null);
+      setProblem(friendly(err.data, err.message));
+      refreshCart();
+    }
+    setPhase("idle");
+  }
+
+  // "Review order" elsewhere leads here and should not need a second click.
+  const wanted = useRef(review);
+  useEffect(() => {
+    if (wanted.current && cart?.items.length && !chat.busy) {
+      wanted.current = false;
+      go("cart", true);
+      startReview();
+    }
+  }, [cart, chat.busy]);
+
+  async function place() {
+    setPhase("placing");
+    setProblem(null);
+    try {
+      const order = await call("/api/orders", { method: "POST", body: secret.current });
+      placed(order);
+      return;
+    } catch (err) {
+      if (err.data?.error === "extra_confirmation_required") {
+        secret.current.override_code = err.data.override_code;
+        setSecond(err.data.reasons);
+      } else if (err.data) {
+        setProblem(friendly(err.data));
+        setPreview(null);
+        setSecond(null);
+        refreshCart();
+      } else {
+        setProblem("The connection was lost, so we cannot tell if the order was placed. Check Orders before trying again.");
+        setPreview(null);
+        setSecond(null);
+      }
+    }
+    setPhase("idle");
+  }
+
+  // On a phone the answer appears below the cart, out of sight.
+  const answer = useRef(null);
+  useEffect(() => {
+    if (preview || second || problem) answer.current.scrollIntoView({ block: "start" });
+  }, [preview, second, problem]);
+
+  const stale = preview && preview.rev !== rev;
+  return (
+    <main className="page">
+      <a className="back" href="#/"><Icon name="left" size={16} />Back to Genie</a>
+      <h1>Cart and order preview</h1>
+      <div className="cols">
+        <CartCard onReview={startReview} reviewing={phase === "reviewing"} />
+        <div className="stackcol" ref={answer}>
+          {problem && <Notice kind="error" title="Not placed.">{problem}</Notice>}
+          {second && !stale ? (
+            <SecondYes reasons={second} preview={preview} live={phase !== "placing"} placing={phase === "placing"} onYes={place}
+              onNo={() => { setSecond(null); setPreview(null); }} />
+          ) : preview ? (
+            <PreviewCard preview={preview} status={phase === "placing" ? "placing" : stale ? "stale" : "ready"} onYes={place}
+              onNo={() => setPreview(null)} onReview={startReview} />
+          ) : (
+            <section className="card empty dashed">
+              <span className="round"><Icon name="receipt" /></span>
+              <h2>No preview yet</h2>
+              <p className="meta">{itemCount(cart) ? "Choose Review order. We check every dish, limit and the restaurant again, then ask for your yes." : "Add something to your cart first."}</p>
+            </section>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+// ---------------------------------------------------------------- Orders
+
+const HEADINGS = {
+  PLACED: (o) => `Order placed with ${o.restaurant_name}`,
+  ACCEPTED: (o) => `${o.restaurant_name} accepted your order`,
+  PREPARING: (o) => `${o.restaurant_name} is preparing your order`,
+  OUT_FOR_DELIVERY: (o) => `Your order is on the way to ${o.delivery_address}`,
+  DELIVERED: (o) => `Delivered to ${o.delivery_address}`,
+  CANCELLED: () => "This order was cancelled",
+};
+const over = (order) => order.status === "DELIVERED" || order.status === "CANCELLED";
+
+/** Live status: the server pushes a message at every change. Reconnects if the connection drops. */
+function useLive(order) {
+  const { token, updateOrder } = useStore();
+  const [lost, setLost] = useState(false);
+  const id = order && !over(order) ? order.order_id : null;
+  useEffect(() => {
+    if (!id) return;
+    const stop = new AbortController();
+    let timer;
+    let finished = false;
+    async function listen() {
+      try {
+        await events(`/api/orders/${id}/events`, {
+          token, signal: stop.signal,
+          onEvent(o) { setLost(false); finished = over(o); updateOrder(o); },
+        });
+      } catch { /* retried below */ }
+      if (!stop.signal.aborted && !finished) { setLost(true); timer = setTimeout(listen, 3000); }
+    }
+    listen();
+    return () => { stop.abort(); clearTimeout(timer); };
+  }, [id, token]);
+  return lost && id;
+}
+
+function Tracker({ order }) {
+  const { call, updateOrder } = useStore();
+  const menu = useMenu(order.restaurant_id);
+  const lost = useLive(order);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState("");
+  const at = STAGES.indexOf(order.status);
+
+  async function cancel() {
+    setAsking(false);
+    setError("");
+    try {
+      updateOrder(await call(`/api/orders/${order.order_id}/cancel`, { method: "POST" }));
+    } catch (err) {
+      setError(err.data?.error === "too_late_to_cancel" ? "The restaurant has started preparing this, so it can no longer be cancelled." : friendly(err.data, err.message));
+    }
+  }
+
+  return (
+    <div className="cols wide">
+      <section className="card">
+        <div className="between top">
+          <div>
+            <span className="chips"><span className="mono navy">{shortId(order.order_id)}</span>
+              <span className={`tag ${order.status === "DELIVERED" ? "green" : order.status === "CANCELLED" ? "red" : "peach"}`}>{STATUS[order.status]}</span></span>
+            <h2 aria-live="polite">{HEADINGS[order.status](order)}</h2>
+            <p className="meta">Placed at {clock(order.placed_at)} • estimated {order.eta_minutes} min when ordered</p>
+          </div>
+          <span className="money big">{rupees(order.total)}</span>
+        </div>
+        {order.status !== "CANCELLED" && (
+          <ol className="stages">
+            {STAGES.map((s, n) => (
+              <li key={s} className={n < at ? "past" : n === at ? "past now" : ""} aria-current={n === at ? "step" : undefined}><i />{STATUS[s]}</li>
+            ))}
+          </ol>
+        )}
+        {!over(order) && <p className="fine">Simulated tracking: each stage takes about two minutes, whatever the estimate.</p>}
+        {lost && <Notice kind="warn">Live updates paused. Reconnecting…</Notice>}
+        {error && <Notice kind="error">{error}</Notice>}
+        {order.can_cancel && <div className="between foot"><span className="meta">You can cancel until the restaurant starts preparing.</span>
+          <button className="btn danger-line" onClick={() => setAsking(true)}>Cancel order</button></div>}
+        {(order.status === "PREPARING" || order.status === "OUT_FOR_DELIVERY") && !error && (
+          <p className="meta foot">The restaurant has started preparing this, so it can no longer be cancelled.</p>
+        )}
+      </section>
+      <aside className="card">
+        <div className="rest"><CuisineArt cuisine={menu?.restaurant.cuisine} /><div><h3>{order.restaurant_name}</h3><a href={`#/menu/${order.restaurant_id}`}>View menu</a></div></div>
+        <ul className="lines">
+          {order.items.map((i) => {
+            const dish = menu?.dishes[i.dish_id];
+            return (
+              <li key={i.dish_id}>
+                <div><span className="dish">{dish && <VegMark type={dish.veg_type} />}{i.quantity} × {i.name}</span>
+                  {dish && <p className="fine">{vegLabel(dish.veg_type)} • {dish.allergens.length ? `Lists: ${dish.allergens.map(words).join(", ")}` : "No tracked allergens listed"}</p>}</div>
+                <span className="money">{rupees(i.line_total)}</span>
+              </li>
+            );
+          })}
+          <li className="total"><span>Dish total</span><span className="money big">{rupees(order.total)}</span></li>
+        </ul>
+        <p className="meta">Delivering to {order.delivery_address}</p>
+        <Disclaimer />
+      </aside>
+      {asking && (
+        <Dialog title={`Cancel order ${shortId(order.order_id)}?`} confirm="Yes, cancel" cancel="Keep order" danger onConfirm={cancel} onCancel={() => setAsking(false)}>
+          This stops your order with {order.restaurant_name}.
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+export function OrdersPage({ id }) {
+  const { orders, refreshOrders } = useStore();
+  useEffect(() => { refreshOrders(); }, []);
+  if (!orders) return <main className="page"><h1>Orders</h1><p className="meta">Loading your orders…</p></main>;
+  const shown = orders.find((o) => o.order_id === id) ?? orders.find((o) => !over(o)) ?? orders[0];
+  const others = orders.filter((o) => o !== shown);
+  return (
+    <main className="page">
+      <h1>Orders</h1>
+      {!shown && (
+        <section className="card empty"><span className="round"><Icon name="receipt" /></span><h2>No orders yet</h2>
+          <p className="meta">Tell Genie what you’re craving. Nothing is ordered until you say yes.</p>
+          <a className="btn primary" href="#/">Ask Genie</a></section>
+      )}
+      {shown && <Tracker key={shown.order_id} order={shown} />}
+      {others.length > 0 && (
+        <section className="recent"><h2>Recent orders</h2>
+          {others.map((o) => (
+            <a key={o.order_id} className="card row" href={`#/orders/${o.order_id}`}>
+              <div><span className="chips"><span className="mono">{shortId(o.order_id)}</span><span className={`tag ${o.status === "DELIVERED" ? "green" : o.status === "CANCELLED" ? "red" : "peach"}`}>{STATUS[o.status]}</span></span>
+                <b>{o.restaurant_name}</b><span className="meta">{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</span></div>
+              <span className="money">{rupees(o.total)}</span>
+            </a>
+          ))}
+        </section>
+      )}
+    </main>
+  );
+}
+
+// ---------------------------------------------------------------- Restaurant menu
+
+export function MenuPage({ id }) {
+  const { call, cart, changeCart, changing, profile } = useStore();
+  const [menu, setMenu] = useState(null);
+  const [error, setError] = useState("");
+  // Loaded fresh, not from the lookup cache: what is allowed depends on the current preferences.
+  useEffect(() => {
+    setMenu(null);
+    call(`/api/restaurants/${encodeURIComponent(id)}/menu`).then(setMenu).catch((err) => setError(friendly(err.data, err.message)));
+  }, [id, profile]);
+  if (error) return <main className="page narrow"><Notice kind="error">{error}</Notice></main>;
+  if (!menu) return <main className="page narrow"><p className="meta">Loading the menu…</p></main>;
+  const r = menu.restaurant;
+  const excluded = cart?.allergens_excluded ?? profile?.allergens ?? [];
+  const fits = menu.dishes.filter((d) => d.allowed);
+  const not = menu.dishes.filter((d) => !d.allowed);
+  return (
+    <main className="page narrow">
+      <a className="back" href="#/"><Icon name="left" size={16} />Back to Genie</a>
+      <section className="card rest big"><CuisineArt cuisine={r.cuisine} />
+        <div><span className="chips"><h1>{r.name}</h1><span className={`tag ${r.orderable ? "green" : "red"}`}>{r.orderable ? "Taking orders" : "Not available"}</span></span>
+          <p className="meta">{r.cuisine} • rated {r.rating} • open {r.open_hours.replace("-", " to ")} • {r.city}</p></div>
+      </section>
+      {!r.orderable && <Notice kind="warn" title={r.unavailable_reason} />}
+      <h2>Fits your preferences ({fits.length})</h2>
+      <Disclaimer />
+      {!fits.length && <p className="meta">No dish here fits your diet and allergen settings.</p>}
+      <div className="grid2">
+        {fits.map((d) => {
+          const inCart = cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity;
+          return (
+            <article key={d.dish_id} className="card dishcard">
+              <div className="between top"><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money">{rupees(d.price)}</span></div>
+              <p className="meta">{vegLabel(d.veg_type)} • spice {d.spice_level} of 5 • rated {d.rating}{d.jain_friendly && " • Jain-friendly"}</p>
+              <AllergenRow dish={d} excluded={excluded} />
+              {r.orderable && <button className="btn primary" disabled={changing} onClick={() => changeCart({ dish_id: d.dish_id })}>{inCart ? `Add another (${inCart} in cart)` : "Add to cart"}</button>}
+            </article>
+          );
+        })}
+      </div>
+      {not.length > 0 && <>
+        <h2>Excluded by your preferences ({not.length})</h2>
+        <div className="grid2">
+          {not.map((d) => (
+            <article key={d.dish_id} className="card dishcard off">
+              <div className="between top"><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money">{rupees(d.price)}</span></div>
+              <p className="reason">{d.name}: {words(d.blocked_reason).replace(/ \((egg|nonveg)\)$/, "")}</p>
+            </article>
+          ))}
+        </div></>}
+    </main>
+  );
+}
+
+// ---------------------------------------------------------------- Preferences and sign-in
+
+const blank = { diet: "veg", city: "Delhi", budget: "500", address: "", allergens: [], other: "" };
+const toForm = (p) => ({ diet: p.diet, city: p.city, budget: p.budget ?? "", address: p.address, allergens: p.allergens.filter(tracked), other: p.allergens.filter((a) => !tracked(a)).join(", ") });
+function toProfile(f) {
+  // "Central <city>" is what the server fills in, so an untouched one must follow the city.
+  const address = CITIES.some((c) => f.address.trim() === `Central ${c}`) ? "" : f.address.trim();
+  return {
+    diet: f.diet, city: f.city, budget: f.budget === "" ? null : Number(f.budget), address: address || null,
+    allergens: [...f.allergens, ...f.other.split(",").map((s) => s.trim()).filter(Boolean)],
+  };
+}
+
+function ProfileFields({ form, set }) {
+  const field = (key) => ({ value: form[key], onChange: (e) => set({ ...form, [key]: e.target.value }) });
+  return (
+    <>
+      <fieldset><legend>Dietary preference</legend>
+        <div className="diets">
+          {Object.entries(DIETS).map(([key, label]) => (
+            <label key={key} className={`pick ${form.diet === key ? "on" : ""}`}>
+              <input type="radio" name="diet" checked={form.diet === key} onChange={() => set({ ...form, diet: key })} />
+              <VegMark type={{ eggetarian: "egg", nonveg: "nonveg" }[key] ?? "veg"} />{label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset><legend>Allergens to exclude</legend>
+        <AllergenPicker options={ALLERGENS} value={form.allergens} onChange={(allergens) => set({ ...form, allergens })} />
+        <label className="field">Anything else to avoid<input {...field("other")} placeholder="For example fish, sesame" maxLength={200} />
+          <small>The menu data does not track these, so we can only check dish names. Orders then need a second yes.</small></label>
+      </fieldset>
+      <div className="three">
+        <label className="field">City<select {...field("city")}>{CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label className="field">Delivery address (optional)<input {...field("address")} placeholder={`Central ${form.city}`} maxLength={300} />
+          <small>Shown on your order. Delivery time is estimated from the city centre.</small></label>
+        <label className="field">Budget in ₹ (optional)<input {...field("budget")} type="number" min="0" max="1000000" step="1" />
+          <small>Orders over this need a second yes. A limit you type in chat is strict.</small></label>
+      </div>
+    </>
+  );
+}
+
+export function PreferencesPage() {
+  const { profile, saveProfile, cart, signOut } = useStore();
+  const [form, setForm] = useState(null);
+  const [state, setState] = useState({});
+  useEffect(() => { if (profile) setForm(toForm(profile)); }, [profile]);
+  if (!form) return <main className="page narrow"><h1>Preferences</h1><p className="meta">Loading…</p></main>;
+  const heard = cart ? without(cart.allergens_excluded, profile.allergens) : [];
+
+  async function save(e) {
+    e.preventDefault();
+    setState({ busy: true });
+    try {
+      await saveProfile(toProfile(form));
+      setState({ saved: true });
+    } catch (err) {
+      setState({ error: friendly(err.data, err.message) });
+    }
+    window.scrollTo({ top: 0 });
+  }
+  return (
+    <main className="page narrow">
+      <h1>Preferences</h1>
+      <p className="lead">Genie applies these to every search, cart and order preview.</p>
+      {state.saved && <Notice kind="ok" title="Preferences saved.">Any open order preview is now out of date.</Notice>}
+      {state.error && <Notice kind="error" title="Not saved.">{state.error}</Notice>}
+      {heard.length > 0 && (
+        <Notice kind="warn" title={`Mentioned in chat: ${heard.map(words).join(", ")}.`}>Still applied to your orders. For your safety, an allergy you mention in chat cannot be switched off here.</Notice>
+      )}
+      <form className="card form" onSubmit={save}>
+        <ProfileFields form={form} set={(f) => { setForm(f); setState({}); }} />
+        <div className="between foot"><span className="meta">Saving makes any open preview out of date.</span>
+          <button className="btn primary" disabled={state.busy}>{state.busy ? "Saving…" : "Save preferences"}</button></div>
+      </form>
+      <div className="between"><span className="meta">Signed in on this browser.</span><button className="btn" onClick={() => signOut()}>Log out</button></div>
+    </main>
+  );
+}
+
+export function Welcome({ api, onToken, expired }) {
+  const [mode, setMode] = useState(expired ? "login" : "demo");
+  const [form, setForm] = useState(blank);
+  const [login, setLogin] = useState({ email: "", password: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    const [path, body] = {
+      demo: ["/api/eval/token", toProfile(form)],
+      signup: ["/api/auth/signup", { ...login, profile: toProfile(form) }],
+      login: ["/api/auth/login", login],
+    }[mode];
+    try {
+      onToken((await api(path, { method: "POST", body })).token);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+  const field = (key) => ({ value: login[key], required: true, onChange: (e) => setLogin({ ...login, [key]: e.target.value }) });
+  return (
+    <main className="page welcome">
+      <section className="card form">
+        <span className="brand"><span className="avatar"><Icon name="spark" /></span>Twiggy Genie</span>
+        <div><h1>Welcome to Twiggy Genie</h1><p className="lead">Your calm food concierge. Nothing is ever ordered until you say yes.</p></div>
+        {expired && <Notice kind="warn" title="Your session ended.">Log in again, or start a new demo.</Notice>}
+        <div className="tabs" role="group" aria-label="How to start">
+          {[["demo", "Try a demo"], ["signup", "Sign up"], ["login", "Log in"]].map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={mode === key} onClick={() => { setMode(key); setError(""); }}>{label}</button>
+          ))}
+        </div>
+        <p className="hint">Demo accounts can order at any hour. Signed-up accounts follow restaurant opening hours.</p>
+        <form onSubmit={submit}>
+          {mode !== "demo" && (
+            <div className="two">
+              <label className="field">Email<input type="email" autoComplete="email" {...field("email")} /></label>
+              <label className="field">Password<input type="password" minLength={8} autoComplete={mode === "login" ? "current-password" : "new-password"} {...field("password")} />
+                {mode === "signup" && <small>At least 8 characters.</small>}</label>
+            </div>
+          )}
+          {mode !== "login" && <ProfileFields form={form} set={setForm} />}
+          {error && <Notice kind="error">{error}</Notice>}
+          <button className="btn primary full" disabled={busy}>{busy ? "One moment…" : { demo: `Start demo in ${form.city}`, signup: "Create account", login: "Log in" }[mode]}<Icon name="right" size={18} /></button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+// ---------------------------------------------------------------- Connect
+
+function Copy({ value, label }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      window.prompt("Copy this", value);
+    }
+  }
+  return <button className="btn small" onClick={copy}><Icon name={copied ? "check" : "copy"} size={16} />{copied ? "Copied" : label}</button>;
+}
+
+export function ConnectPage() {
+  const { token } = useStore();
+  const url = `${location.origin}/mcp`;
+  const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+  return (
+    <main className="page narrow">
+      <h1>Connect your AI</h1>
+      <p className="lead">Use Twiggy Genie from Claude, Cursor or any other MCP client, with your saved preferences.</p>
+      <Notice kind="warn" title="Anyone with this token can order as you." />
+      <section className="card">
+        <div className="field"><span>MCP server URL</span><div className="copyrow"><code>{url}</code><Copy value={url} label="Copy URL" /></div></div>
+        <div className="field"><span>Your access token</span><div className="copyrow"><code>{token.slice(0, 4)}••••••••••••{token.slice(-4)}</code><Copy value={token} label="Copy token" /></div></div>
+        {local && <p className="fine">This address works only for apps on this computer. claude.ai needs a public address.</p>}
+      </section>
+      <div className="two">
+        <section className="card"><h2>Set it up</h2>
+          <ol className="howto">
+            <li>Open the MCP or connector settings of your assistant.</li>
+            <li>Add the server URL above (Streamable HTTP).</li>
+            <li>Add a request header named <code>Authorization</code> with the value <code>Bearer</code>, a space, then your token.</li>
+          </ol></section>
+        <section className="card"><h2>What it can do</h2>
+          <div className="chips">{["Search restaurants", "View a menu", "Update the cart", "View the cart", "Preview an order", "Place an order", "Track an order", "Cancel an order"].map((t) => <span key={t} className="tag">{t}</span>)}</div>
+          <p className="fine">Placing an order always needs a fresh preview first. Your diet and allergen rules apply here too.</p></section>
+      </div>
+    </main>
+  );
+}

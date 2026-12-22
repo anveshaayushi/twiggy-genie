@@ -8,7 +8,8 @@ export async function api(path, { token, method = "GET", body } = {}) {
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const detail = Array.isArray(data?.detail) ? data.detail.map((d) => d.msg).join("; ") : null;
-    throw Object.assign(new Error(data?.message || detail || response.statusText), { status: response.status });
+    // `data` carries the stable error code, which the screens turn into plain language.
+    throw Object.assign(new Error(data?.message || detail || response.statusText), { status: response.status, data });
   }
   return data;
 }
@@ -21,7 +22,7 @@ export async function events(path, { token, body, signal, onEvent }) {
     body: body && JSON.stringify(body),
     signal,
   });
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  if (!response.ok) throw Object.assign(new Error(`Request failed (${response.status})`), { status: response.status });
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   for (;;) {
