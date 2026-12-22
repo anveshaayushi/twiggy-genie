@@ -13,8 +13,9 @@ import httpx2
 from mcp.client import Client
 from mcp.client.streamable_http import streamable_http_client
 
+from app import rules
 from app.db import session_scope
-from app.models import ChatState
+from app.models import Cart, ChatState
 
 MAX_STEPS = 8  # model calls per user message
 KEEP_TURNS = 8  # user turns of history sent to the model
@@ -64,7 +65,13 @@ def _save(user_id: str, messages: list[dict], pending: dict | None) -> None:
 
 
 def reset(user_id: str) -> None:
-    _save(user_id, [], None)
+    """New chat: forget the conversation and its price/time/diet limits. Stated allergies are kept."""
+    with session_scope() as db:
+        state = db.get(ChatState, user_id)
+        state.messages, state.pending = [], None
+        cart = db.get(Cart, user_id)
+        cart.diet = cart.max_total = cart.max_eta_minutes = None
+        cart.version += 1
 
 
 def _trim(messages: list[dict]) -> list[dict]:
@@ -113,7 +120,8 @@ async def _place(mcp: Client, pending: dict, history: list[dict], emit: Emit) ->
     return None
 
 
-async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dict) -> dict | None:
+async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dict,
+                 limits: dict) -> dict | None:
     """The agent loop. Returns the confirmation now waiting for a yes, if any."""
     tools = [{"type": "function", "function": {
                  "name": t.name, "description": t.description, "parameters": t.input_schema}}
@@ -141,6 +149,9 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
             if name not in allowed or not isinstance(arguments, dict):
                 ok, data, text = False, {}, "That tool call was not run: unknown tool or invalid arguments."
             else:
+                if name in ("add_to_cart", "preview_order"):
+                    # Fill in limits the user wrote if the model left them out; the server then enforces them.
+                    arguments = limits | {k: v for k, v in arguments.items() if v is not None}
                 usage["tool_calls"] += 1
                 ok, data, text = await _call(mcp, name, arguments, emit)
             history.append({"role": "tool", "tool_call_id": call["id"], "content": text[:MAX_TOOL_CHARS]})
@@ -175,7 +186,7 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                 if model is None:
                     await emit({"type": "error", "message": "Genie's model is not configured on this server."})
                 else:
-                    pending = await _think(mcp, model, history, emit, usage)
+                    pending = await _think(mcp, model, history, emit, usage, rules.stated_limits(message))
 
     await asyncio.to_thread(_save, user_id, _trim(history), pending)
     return usage

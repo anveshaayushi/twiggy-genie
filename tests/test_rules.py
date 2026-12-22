@@ -39,3 +39,10 @@ def test_opening_hours_wrap_past_midnight():
 def test_city_aliases():
     assert rules.normalize_city(" bombay ") == "Mumbai"
     assert rules.normalize_city("Goa") is None
+
+
+def test_limits_written_in_the_message():
+    assert rules.stated_limits("spicy under 300 that arrives in 30 minutes") == {"max_total": 300, "max_eta_minutes": 30}
+    assert rules.stated_limits("a dessert below ₹150") == {"max_total": 150}
+    assert rules.stated_limits("something within 20 mins") == {"max_eta_minutes": 20}
+    assert rules.stated_limits("10 paneer biryanis for the office") == {}

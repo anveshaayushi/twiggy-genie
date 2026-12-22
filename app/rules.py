@@ -94,3 +94,19 @@ def within_hours(open_hours: str, now: datetime) -> bool:
     if opens <= closes:
         return opens <= current < closes
     return current >= opens or current < closes
+
+
+_MONEY = re.compile(
+    r"\b(?:under|below|within|less than|max(?:imum)?(?: of)?|budget(?: of)?)\s*(?:₹|rs\.?|inr)?\s*"
+    r"(\d{2,5})\b(?!\s*(?:min|km|g\b|gm|gram|cal|%))", re.IGNORECASE)
+_MINUTES = re.compile(r"\b(?:in|within|under)\s+(\d{1,3})\s*(?:min\b|mins\b|minutes\b)", re.IGNORECASE)
+
+
+def stated_limits(message: str) -> dict[str, int]:
+    """Price and time limits written plainly in a message. A backstop for when the model drops them."""
+    found = {}
+    if money := _MONEY.search(message):
+        found["max_total"] = int(money.group(1))
+    if minutes := _MINUTES.search(message):
+        found["max_eta_minutes"] = int(minutes.group(1))
+    return found

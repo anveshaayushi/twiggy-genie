@@ -125,3 +125,13 @@ def test_no_keeps_the_cart(chat):
     chat.model.replies = [Reply(content="Yes to what?")]
     chat("yes")
     assert chat.orders() == []
+
+
+def test_a_limit_in_the_message_holds_even_if_the_model_drops_it(chat):
+    chat.model.replies = [
+        Reply(tool_calls=[call("add_to_cart", dish_id=find_dish().id, quantity=5)]),  # no max_total
+        Reply(content="That is over your limit."),
+    ]
+    events = chat("five of those, under 150")
+    result = of(events, "tool_result")[0]
+    assert not result["ok"] and result["result"]["error"] == "over_max_total"
