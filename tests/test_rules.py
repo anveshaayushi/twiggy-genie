@@ -42,7 +42,8 @@ def test_city_aliases():
 
 
 def test_limits_written_in_the_message():
-    assert rules.stated_limits("spicy under 300 that arrives in 30 minutes") == {"max_total": 300, "max_eta_minutes": 30}
+    spicy = rules.stated_limits("spicy under 300 that arrives in 30 minutes")
+    assert spicy == {"max_total": 300, "max_eta_minutes": 30}
     assert rules.stated_limits("a dessert below ₹150") == {"max_total": 150}
     assert rules.stated_limits("something within 20 mins") == {"max_eta_minutes": 20}
     assert rules.stated_limits("10 paneer biryanis for the office") == {}

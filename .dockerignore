@@ -1,0 +1,7 @@
+.git
+.env
+**/__pycache__
+web/node_modules
+web/dist
+tests
+evals/results
