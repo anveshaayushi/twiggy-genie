@@ -143,8 +143,10 @@ def _question(preview: dict) -> str:
 async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dict,
                  limits: dict) -> dict | None:
     """The agent loop. Returns the confirmation now waiting for a yes, if any."""
+    # Some model APIs reject "additionalProperties" in a tool schema. The server enforces it either way.
     tools = [{"type": "function", "function": {
-                 "name": t.name, "description": t.description, "parameters": t.input_schema}}
+                 "name": t.name, "description": t.description,
+                 "parameters": {k: v for k, v in t.input_schema.items() if k != "additionalProperties"}}}
              for t in (await mcp.list_tools()).tools if t.name != "place_order"]
     allowed = {t["function"]["name"] for t in tools}
     pending, preview, asked = None, None, False
