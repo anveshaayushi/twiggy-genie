@@ -10,6 +10,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
+from openai import APIConnectionError, AuthenticationError, InternalServerError, PermissionDeniedError, RateLimitError
 from pydantic import BaseModel, Field
 
 from app.agent import loop
@@ -24,6 +25,20 @@ _running: set[asyncio.Task] = set()
 
 class Message(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
+
+
+def explain(error: BaseException) -> str:
+    """What to tell the user. The MCP client's task groups wrap the real error, so look inside them."""
+    while isinstance(error, BaseExceptionGroup):
+        error = error.exceptions[0]
+    if isinstance(error, RateLimitError):
+        return ("Genie's AI model has reached its request limit. Wait a minute and try again. "
+                "If it keeps happening, the daily limit may be used up.")
+    if isinstance(error, (InternalServerError, APIConnectionError)):
+        return "Genie's AI model is busy or unreachable right now. Please try again shortly."
+    if isinstance(error, (AuthenticationError, PermissionDeniedError)):
+        return "Genie's AI model rejected this server's API key. Check LLM_API_KEY."
+    return "Something went wrong. Please try again."
 
 
 @router.post("/api/chat")
@@ -41,9 +56,9 @@ async def chat(body: Message, request: Request, user: Me,
             async with _locks[user.id]:
                 usage = await loop.run_turn(user_id=user.id, token=creds.credentials, message=body.message,
                                             model=request.app.state.model, mcp_url=mcp_url, emit=queue.put)
-        except Exception:
+        except Exception as error:
             log.exception("chat turn failed")
-            await queue.put({"type": "error", "message": "Something went wrong. Please try again."})
+            await queue.put({"type": "error", "message": explain(error)})
         finally:
             cost = (usage.get("prompt_tokens", 0) * settings.llm_input_usd_per_m
                     + usage.get("completion_tokens", 0) * settings.llm_output_usd_per_m) / 1_000_000

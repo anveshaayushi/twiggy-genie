@@ -6,6 +6,7 @@ import threading
 import time
 
 import httpx
+import openai
 import pytest
 import uvicorn
 from conftest import find_dish
@@ -149,3 +150,18 @@ def test_the_confirmation_question_is_written_by_code(chat):
 def test_a_statement_alongside_the_preview_is_kept(chat):
     prepare(chat.model, said="I picked the cheapest one.")
     assert not of(chat("get me something"), "retract")
+
+
+@pytest.mark.parametrize("error, status, expected", [
+    (openai.RateLimitError, 429, "request limit"),
+    (openai.InternalServerError, 503, "busy"),
+    (openai.AuthenticationError, 401, "LLM_API_KEY"),
+])
+def test_model_failures_are_explained(chat, monkeypatch, error, status, expected):
+    async def fail(*_):
+        raise error("provider detail", body=None,
+                    response=httpx.Response(status, request=httpx.Request("POST", "http://model")))
+
+    monkeypatch.setattr(chat.model, "complete", fail)
+    message = of(chat("get me something"), "error")[0]["message"]
+    assert expected in message and "provider detail" not in message
