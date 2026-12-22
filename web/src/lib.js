@@ -43,6 +43,7 @@ export function filters(args) {
     args.diet && DIETS[args.diet], args.min_spice != null && `spice ${args.min_spice} or more`,
     args.max_price && `up to ${rupees(args.max_price)} a dish`, args.max_eta_minutes && `within ${args.max_eta_minutes} min`,
     args.min_rating && `restaurant rating ${args.min_rating}+`,
-    ...(args.exclude_allergens ?? []).map((a) => `no ${words(a)}`),
+    // A model may send one name instead of a list. The step is still shown, so this must not throw.
+    ...[].concat(args.exclude_allergens ?? []).map((a) => `no ${words(String(a))}`),
   ].filter(Boolean);
 }

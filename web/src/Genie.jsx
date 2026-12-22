@@ -50,10 +50,11 @@ function Steps({ steps }) {
           <details key={n} className={state}>
             <summary>
               {state === "running" ? <i className="pulse" /> : <Icon name={state === "done" ? "check" : state === "wait" || retried ? "info" : "close"} size={16} />}
-              <span>{title}</span>
+              <span>{title} <code>{step.name}</code></span>
               <small>{{ running: "Working", done: "Done", wait: "Your turn", failed: "Could not do this", retried: "Tried again" }[state]}</small>
             </summary>
             {detail && <p>{detail}</p>}
+            <pre>{`${step.name} ${JSON.stringify(step.args)}\n→ ${step.result ? JSON.stringify(step.result, null, 1) : "running"}`}</pre>
           </details>
         );
       })}

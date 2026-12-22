@@ -287,7 +287,7 @@ export function MenuPage({ id }) {
           {not.map((d) => (
             <article key={d.dish_id} className="card dishcard off">
               <div className="between top"><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money">{rupees(d.price)}</span></div>
-              <p className="reason">{d.name}: {words(d.blocked_reason).replace(/ \((egg|nonveg)\)$/, "")}</p>
+              <p className="reason">{d.name} {words(d.blocked_reason).replace(/ \((egg|nonveg)\)$/, "")}</p>
             </article>
           ))}
         </div></>}
