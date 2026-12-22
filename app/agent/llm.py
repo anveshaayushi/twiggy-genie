@@ -22,8 +22,9 @@ class Reply:
 
 class OpenAICompatModel:
     def __init__(self, api_key: str, base_url: str, model: str):
-        # The client retries 429 and 5xx with exponential backoff.
-        self.client = AsyncOpenAI(api_key=api_key, base_url=base_url, max_retries=4, timeout=60)
+        # The client retries 429, 5xx and timeouts with exponential backoff. The timeout is for silence, not for
+        # the whole answer: a healthy reply starts within seconds, and a stalled one works on the next try.
+        self.client = AsyncOpenAI(api_key=api_key, base_url=base_url, max_retries=4, timeout=25)
         self.model = model
 
     async def complete(self, messages: list[dict], tools: list[dict],

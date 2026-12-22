@@ -165,3 +165,16 @@ def test_model_failures_are_explained(chat, monkeypatch, error, status, expected
     monkeypatch.setattr(chat.model, "complete", fail)
     message = of(chat("get me something"), "error")[0]["message"]
     assert expected in message and "provider detail" not in message
+
+
+def test_an_order_limit_given_to_the_search_becomes_a_dish_price_limit(chat):
+    chat.model.replies = [
+        Reply(tool_calls=[call("search_restaurants", max_total=200)]),
+        Reply(tool_calls=[call("search_restaurants", max_total=200, max_price=150)]),
+        Reply(content="Here you go."),
+    ]
+    events = chat("show me something")
+    assert [e["arguments"]["max_price"] for e in of(events, "tool_call")] == [200, 150]
+    for event, limit in zip(of(events, "tool_result"), (200, 150), strict=True):
+        assert event["ok"]
+        assert all(d["price"] <= limit for r in event["result"]["restaurants"] for d in r["dishes"])

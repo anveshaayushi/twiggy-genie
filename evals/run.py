@@ -16,9 +16,9 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
-DISHES = {d["id"]: d for d in json.loads((ROOT / "data/dishes.json").read_text())}
-RESTAURANTS = {r["id"]: r for r in json.loads((ROOT / "data/restaurants.json").read_text())}
-INTENTS = json.loads((ROOT / "data/intents.json").read_text())
+DISHES = {d["id"]: d for d in json.loads((ROOT / "data/dishes.json").read_text(encoding="utf-8"))}
+RESTAURANTS = {r["id"]: r for r in json.loads((ROOT / "data/restaurants.json").read_text(encoding="utf-8"))}
+INTENTS = json.loads((ROOT / "data/intents.json").read_text(encoding="utf-8"))
 
 # What the user asked to eat, for spotting intents the data cannot satisfy.
 WANTED = {
@@ -257,8 +257,8 @@ def main() -> None:
     out = ROOT / "evals/results"
     out.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    (out / f"{stamp}.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
-    (out / f"{stamp}.md").write_text(table + "\n")
+    (out / f"{stamp}.json").write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out / f"{stamp}.md").write_text(table + "\n", encoding="utf-8")
     print(f"\nTranscripts: evals/results/{stamp}.json (read the failures and the unsatisfiable ones)")
 
 
