@@ -103,7 +103,7 @@ class Confirmation(Base):
     cart_version: Mapped[int]
     total: Mapped[int]
     expires_at: Mapped[datetime]
-    challenged_at: Mapped[datetime | None]  # when we refused once and asked for a second yes
+    override_code: Mapped[str | None]  # set when we refuse once and ask for a second yes
     used_at: Mapped[datetime | None]
     order_id: Mapped[str | None]
 

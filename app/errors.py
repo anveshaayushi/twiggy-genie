@@ -1,3 +1,6 @@
+BAD_INPUT = {"error": "invalid_input", "message": "That input has characters or values that cannot be stored."}
+
+
 class DomainError(Exception):
     """A request we understood and refused. `code` is stable for programs, `message` is for people."""
 

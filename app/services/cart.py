@@ -55,13 +55,15 @@ def totals(user: UserCtx, lines: list[tuple[Dish, int]]) -> tuple[int, int | Non
     return total, catalog.eta_for(user, lines[0][0].restaurant, prep)
 
 
-def over_limit_reasons(user: UserCtx, total: int) -> list[str]:
-    """Totals that need the user to say yes a second time."""
+def second_yes_reasons(user: UserCtx, total: int, allergens: list[str]) -> list[str]:
+    """Why this order needs the user to say yes a second time."""
     reasons = []
     if user.budget is not None and total > user.budget:
         reasons.append(f"Total ₹{total} is over your budget of ₹{user.budget}.")
     if total > get_settings().high_value_limit:
         reasons.append(f"Total ₹{total} is above ₹{get_settings().high_value_limit}.")
+    if unknown := rules.unlisted(allergens):
+        reasons.append(f"The menu data does not track {', '.join(unknown)}, so only dish names were checked.")
     return reasons
 
 
@@ -71,14 +73,12 @@ def build_cart(db: Session, user: UserCtx, cart: Cart) -> CartOut:
     diet, allergens = effective_limits(user, cart)
     restaurant = lines[0][0].restaurant if lines else None
 
-    warnings = over_limit_reasons(user, total)
+    warnings = second_yes_reasons(user, total, allergens) if lines else []
     for dish, _ in lines:
         if reason := rules.violation(dish, diet, allergens):
-            warnings.append(f"{dish.name} can no longer be ordered: {reason}.")
+            warnings.append(f"{dish.name} can no longer be ordered: it {reason}.")
     if restaurant and (reason := catalog.unavailable_reason(user, restaurant)):
         warnings.append(reason)
-    if unlisted := [a for a in allergens if a not in rules.KNOWN_ALLERGENS]:
-        warnings.append(f"Menu data does not track {', '.join(unlisted)}; only dish names were checked.")
 
     return CartOut(
         restaurant_id=restaurant.id if restaurant else None,

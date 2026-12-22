@@ -51,12 +51,14 @@ def _restaurant_out(user: UserCtx, r: Restaurant, **extra) -> RestaurantOut:
     )
 
 
-def _limits(db: Session, user: UserCtx, diet: str | None,
-            exclude_allergens: list[str] | None) -> tuple[str, list[str]]:
-    # An allergy mentioned even once is remembered, so later calls cannot forget it.
-    if exclude_allergens:
+def _limits(db: Session, user: UserCtx, diet: str | None, exclude_allergens: list[str] | None,
+            remember_diet: bool) -> tuple[str, list[str]]:
+    # What the user states once is remembered, so a later call cannot forget it.
+    # remember_diet=False is for a browsing filter, such as the "veg only" switch in the web UI.
+    if exclude_allergens or (diet and remember_diet):
         cart = cart_service.lock_cart(db, user.id)
-        cart_service.apply_constraints(cart, exclude_allergens=exclude_allergens)
+        cart_service.apply_constraints(cart, exclude_allergens=exclude_allergens,
+                                       diet=diet if remember_diet else None)
     else:
         cart = db.get(Cart, user.id)
     return cart_service.effective_limits(user, cart, diet)
@@ -66,9 +68,9 @@ def search_restaurants(
     db: Session, user: UserCtx, *, cuisine: str | None = None, name: str | None = None,
     dish: str | None = None, diet: str | None = None, exclude_allergens: list[str] | None = None,
     max_price: int | None = None, min_rating: float | None = None, max_eta_minutes: int | None = None,
-    min_spice: int | None = None, limit: int = 8, dishes_per_restaurant: int = 4,
+    min_spice: int | None = None, limit: int = 8, dishes_per_restaurant: int = 4, remember_diet: bool = True,
 ) -> SearchOut:
-    diet, allergens = _limits(db, user, diet, exclude_allergens)
+    diet, allergens = _limits(db, user, diet, exclude_allergens, remember_diet)
     query = select(Restaurant).where(Restaurant.city == user.city)
     if cuisine:
         query = query.where(Restaurant.cuisine.icontains(cuisine.strip(), autoescape=True))
@@ -125,7 +127,7 @@ def get_menu(db: Session, user: UserCtx, restaurant_id: str, *, diet: str | None
     restaurant = db.get(Restaurant, restaurant_id.strip().upper())
     if not restaurant:
         raise DomainError("restaurant_not_found", f"No restaurant with id {restaurant_id}.", status=404)
-    diet, allergens = _limits(db, user, diet, exclude_allergens)
+    diet, allergens = _limits(db, user, diet, exclude_allergens, remember_diet=True)
     dishes = db.scalars(select(Dish).where(Dish.restaurant_id == restaurant.id).order_by(Dish.id))
     return MenuOut(restaurant=_restaurant_out(user, restaurant),
                    dishes=[dish_out(d, diet, allergens) for d in dishes])

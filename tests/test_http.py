@@ -5,6 +5,7 @@ import json
 import socket
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import httpx2
@@ -124,3 +125,67 @@ def test_signup_login_and_isolation(base_url):
     d = find_dish(where=lambda d: d.restaurant.open_hours == "10:00-23:00")
     httpx.post(f"{base_url}/api/cart/items", headers=theirs, json={"dish_id": d.id})
     assert httpx.get(f"{base_url}/api/cart", headers=mine).json()["items"] == []
+
+
+def test_load_does_not_exhaust_the_database_pool(base_url):
+    auth = {"Authorization": f"Bearer {new_token(base_url)}"}
+
+    def get(_):
+        return httpx.get(f"{base_url}/api/restaurants", headers=auth, timeout=60).status_code
+
+    with ThreadPoolExecutor(150) as pool:
+        assert set(pool.map(get, range(600))) == {200}
+
+
+def test_input_the_database_cannot_store_is_a_422_not_a_crash(base_url):
+    auth = {"Authorization": f"Bearer {new_token(base_url)}"}
+    for path in ("/api/restaurants?name=%00", "/api/restaurants/%00/menu",
+                 "/api/restaurants?max_price=99999999999"):
+        assert httpx.get(base_url + path, headers=auth).status_code == 422, path
+
+    def eval_token(extra):
+        body = '{"diet": "veg", "city": "Pune", ' + extra + "}"
+        return httpx.post(f"{base_url}/api/eval/token", content=body, headers={"Content-Type": "application/json"})
+
+    for extra in ('"budget": 3000000000', '"lat": NaN, "lng": 1', '"address": "\\u0000"'):
+        response = eval_token(extra)
+        assert response.status_code == 422, (extra, response.status_code, response.text)
+    # Control characters inside an allergy are cleaned away, not a crash and not a lost allergy.
+    for extra in ('"allergens": ["peanut\\u0000"]', '"allergens": ["\\ud800peanut"]'):
+        response = eval_token(extra)
+        assert response.status_code == 200, (extra, response.status_code, response.text)
+        auth = {"Authorization": f"Bearer {response.json()['token']}"}
+        assert httpx.get(f"{base_url}/api/profile", headers=auth).json()["allergens"] == ["peanut"]
+
+
+def test_identical_signups_at_once_do_not_crash(base_url):
+    body = {"email": "twins@example.com", "password": "correct horse", "profile": PROFILE}
+
+    def signup(_):
+        return httpx.post(f"{base_url}/api/auth/signup", json=body, timeout=60).status_code
+
+    with ThreadPoolExecutor(4) as pool:
+        codes = sorted(pool.map(signup, range(4)))
+    assert codes == [200, 409, 409, 409]
+
+
+def test_misspelled_or_impossible_arguments_are_refused(base_url):
+    token = new_token(base_url)
+    peanut = find_dish(where=lambda d: "peanut" in d.allergens)
+
+    async def scenario(client):
+        schema = {t.name: t.input_schema for t in (await client.list_tools()).tools}
+        assert schema["add_to_cart"]["additionalProperties"] is False
+        typo = await client.call_tool("add_to_cart", {"dish_id": peanut.id, "allergens": ["peanut"]})
+        assert typo.is_error and "allergens" in typo.content[0].text
+        huge = await client.call_tool("preview_order", {"max_total": 9999999999})
+        assert huge.is_error and "max_total" in huge.content[0].text
+        nul = await client.call_tool("add_to_cart", {"dish_id": "\x00"})
+        assert nul.is_error and "invalid_input" in nul.content[0].text
+        assert (await client.call_tool("view_cart", {})).structured_content["items"] == []
+
+    mcp_session(base_url, token, scenario)
+    auth = {"Authorization": f"Bearer {token}"}
+    typo = httpx.post(f"{base_url}/api/cart/items", headers=auth, json={"dish_id": peanut.id, "allergens": ["peanut"]})
+    assert typo.status_code == 422
+    assert httpx.get(f"{base_url}/api/cart", headers=auth).json()["items"] == []

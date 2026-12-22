@@ -11,16 +11,19 @@ from pydantic import BaseModel, Field, field_validator
 from app import rules
 
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+# Upper bounds keep absurd numbers from overflowing a database integer.
+MAX_RUPEES = 1_000_000
+MAX_MINUTES = 10_000
 
 
 class ProfileIn(BaseModel):
     diet: Diet
     allergens: list[str] = Field(default_factory=list, max_length=30)
     city: str
-    budget: int | None = Field(None, ge=0)
+    budget: int | None = Field(None, ge=0, le=MAX_RUPEES)
     address: str | None = Field(None, max_length=300)
-    lat: float | None = Field(None, ge=-90, le=90)
-    lng: float | None = Field(None, ge=-180, le=180)
+    lat: float | None = Field(None, ge=-90, le=90, allow_inf_nan=False)
+    lng: float | None = Field(None, ge=-180, le=180, allow_inf_nan=False)
 
     @field_validator("diet", mode="before")
     @classmethod

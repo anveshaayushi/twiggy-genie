@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import auth, rules
@@ -53,7 +54,10 @@ def create_user(db: Session, profile: ProfileIn, *, email: str | None = None,
     user = User(id="usr_" + secrets.token_hex(8), email=email, is_eval=is_eval, created_at=rules.utcnow(),
                 password_hash=auth.hash_password(password) if password else None)
     db.add(user)
-    db.flush()  # the rows below reference it
+    try:
+        db.flush()  # the rows below reference it
+    except IntegrityError as error:  # the same email signed up a moment ago
+        raise DomainError("email_taken", "An account with this email already exists.") from error
     address, lat, lng = _location(db, profile)
     db.add(Profile(user_id=user.id, diet=profile.diet, allergens=profile.allergens, city=profile.city,
                    address=address, lat=lat, lng=lng, budget=profile.budget))

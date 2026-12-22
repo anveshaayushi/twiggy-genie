@@ -13,13 +13,29 @@ CITY_ALIASES = {
 }
 
 KNOWN_ALLERGENS = {"dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"}
-# Words people actually say, mapped to the dataset's labels. When unsure, block more.
-ALLERGEN_ALIASES = {
-    "nut": ["peanut", "tree_nut"], "treenut": ["tree_nut"], "cashew": ["tree_nut"], "almond": ["tree_nut"],
-    "groundnut": ["peanut"], "milk": ["dairy"], "lactose": ["dairy"], "wheat": ["gluten"],
-    "soya": ["soy"], "soybean": ["soy"], "prawn": ["shellfish"], "shrimp": ["shellfish"],
-    "crab": ["shellfish"], "seafood": ["shellfish", "fish"],
-}
+
+# Read in this order, and matched words are removed, so "peanut butter" is not also read as dairy.
+# When unsure, block more.
+_ALLERGEN_WORDS = [
+    (r"\bpeanut ?butters?\b|\bground ?nuts?\b|\bpea ?nut\w*|\bmoong ?phali\b|\bmungfali\b|मूंगफली", ["peanut"]),
+    (r"\btree ?nuts?\b|\bcashew\w*(?: ?nuts?\b)?|\bkaju\b|\balmond\w*|\bbadam\b|\bwal ?nut\w*|\bpista\w*"
+     r"|\bhazel ?nut\w*|\bpecans?\b|\bmacadamias?\b|\bpine ?nuts?\b|काजू|बादाम", ["tree_nut"]),
+    (r"\bshell ?fish\w*|\bprawns?\b|\bshrimps?\b|\bcrabs?\b|\blobsters?\b|\bcrustaceans?\b|\bjhinga\b", ["shellfish"]),
+    (r"\bsea ?foods?\b", ["shellfish", "fish"]),
+    (r"\bdairy\w*|\blactose\w*|\bbutter ?milk\b|\bmilk\w*|\bpaneer\b|\bcheese\b|\bbutter\b|\bghee\b|\bcurd\b"
+     r"|\byogh?urt\b|\bdahi\b|\bcream\b|\bcasein\b|\bwhey\b|\bmalai\b|\bkhoa\b|\bmawa\b|दूध|पनीर|घी", ["dairy"]),
+    (r"\bgluten\w*|\bwheat\w*|\bmaida\b|\bbarley\b|\brye\b|\batta\b|\bsuji\b|\bsooji\b|\bsemolina\b"
+     r"|\brava\b|\bco?eliacs?\b|गेहूं", ["gluten"]),
+    (r"\beggs?\b|\banda\b|अंडा|अंडे", ["egg"]),
+    (r"\bsoy ?a? ?beans?\b|\bsoya?\b|\btofu\b|सोया", ["soy"]),
+    (r"\bnuts?\b", ["peanut", "tree_nut"]),
+]
+# Words that carry no food meaning in "I am allergic to ...". Whatever else is left is kept as an allergen.
+_FILLER = set("""a allergen allergens allergic allergies allergy am an and any anything are at avoid bad be can cannot
+    cant contain containing contains do dont eat eating food foods for free from get had has have i in intolerance
+    intolerant is it items kind kindly me mild my na nil no none not nothing of oil on or please products reaction
+    sauce seed seeds sensitive sensitivity severe severely strictly the to too type very with without based""".split())
+
 
 # Higher number = stricter. A request can move a user up this ladder, never down.
 DIET_RANK = {"nonveg": 0, "eggetarian": 1, "veg": 2, "jain": 3}
@@ -41,15 +57,28 @@ def normalize_diet(value: str) -> str:
 
 
 def normalize_allergens(values: list[str] | None) -> list[str]:
+    """Turn free text ("cashew nuts", "gluten-free", "allergic to shell fish") into allergen labels.
+
+    Words we do not recognise are kept: they are checked against dish names, and because the menu data
+    does not track them, an order then needs a second yes.
+    """
     found: set[str] = set()
     for raw in values or []:
-        word = re.sub(r"[\s\-]+", "_", raw.strip().lower())
-        if not word:
-            continue
-        if word not in KNOWN_ALLERGENS and word not in ALLERGEN_ALIASES and word.endswith("s"):
-            word = word[:-1]  # "peanuts" -> "peanut"
-        found.update(ALLERGEN_ALIASES.get(word, [word]))
+        text = " ".join(re.sub(r"[^\w\s\u0900-\u097F]+|_", " ", raw.lower()).split())
+        for pattern, labels in _ALLERGEN_WORDS:
+            text, hits = re.subn(pattern, " ", text)
+            if hits:
+                found.update(labels)
+        for said in text.split():
+            word = said[:-1] if len(said) > 3 and said.endswith("s") else said
+            if len(word) > 2 and not {said, word} & _FILLER and not word.isdigit():
+                found.add(word)
     return sorted(found)
+
+
+def unlisted(allergens: list[str]) -> list[str]:
+    """Allergens the menu data has no label for, so we cannot promise a dish is free of them."""
+    return [a for a in allergens if a not in KNOWN_ALLERGENS]
 
 
 def stricter_diet(*diets: str | None) -> str:
@@ -60,18 +89,15 @@ def violation(dish, diet: str, allergens: list[str]) -> str | None:
     """Why this dish must not be ordered, or None if it is safe."""
     hits = sorted(set(dish.allergens) & set(allergens))
     # The data has no label for e.g. "fish" or "sesame", so the dish name is the only evidence left.
-    hits += [
-        a for a in allergens
-        if a not in KNOWN_ALLERGENS and re.search(rf"\b{re.escape(a.replace('_', ' '))}\b", dish.name, re.I)
-    ]
+    hits += [a for a in unlisted(allergens) if re.search(rf"\b{re.escape(a)}(?:e?s)?\b", dish.name, re.I)]
     if hits:
         return f"contains {', '.join(hits)}"
     if diet in ("veg", "jain") and dish.veg_type != "veg":
-        return f"not vegetarian ({dish.veg_type})"
+        return f"is not vegetarian ({dish.veg_type})"
     if diet == "jain" and not dish.jain_friendly:
-        return "not Jain-friendly"
+        return "is not Jain-friendly"
     if diet == "eggetarian" and dish.veg_type == "nonveg":
-        return "non-vegetarian"
+        return "is non-vegetarian"
     return None
 
 
@@ -96,17 +122,46 @@ def within_hours(open_hours: str, now: datetime) -> bool:
     return current >= opens or current < closes
 
 
-_MONEY = re.compile(
-    r"\b(?:under|below|within|less than|max(?:imum)?(?: of)?|budget(?: of)?)\s*(?:₹|rs\.?|inr)?\s*"
-    r"(\d{2,5})\b(?!\s*(?:min|km|g\b|gm|gram|cal|%))", re.IGNORECASE)
-_MINUTES = re.compile(r"\b(?:in|within|under)\s+(\d{1,3})\s*(?:min\b|mins\b|minutes\b)", re.IGNORECASE)
+_CUE = (r"\b(under|below|within|less than|not more than|no more than|at most|up ?to|max(?:imum)?(?: of)?"
+        r"|budget(?: of| is)?)")
+_CURRENCY = r"(?:₹|rs\.?|inr|rupees?)"
+_NUMBER = r"(\d+(?:,\d{3})*)(?![\d,]*\d)"
+_PER_ITEM = r"(?!\s*(?:/|each\b|per\b|a head\b|apiece\b))"  # "300 each" is not a limit on the total
+_OTHER_UNIT = (r"(?!\s*(?:-|–|to\b)\s*\d)(?!\s*(?:%|(?:min|mins|mts|minutes?|h|hrs?|hours?|secs?|seconds?|days?|weeks?"
+               r"|km|kms|m|meters?|metres?|g|gm|gms|grams?|kg|ml|cals?|kcal|calories|people|persons?|pax|ppl|pieces?"
+               r"|pcs|plates?|servings?|items?|stars?|rating)\b))")
+_MONEY_WITH_CURRENCY = [
+    re.compile(rf"{_CUE}\s*{_CURRENCY}\s*{_NUMBER}{_PER_ITEM}", re.I),
+    re.compile(rf"{_CUE}\s*{_NUMBER}\s*(?:₹|(?:rs|inr|rupees?|bucks)\b){_PER_ITEM}", re.I),
+]
+_MONEY_BARE = re.compile(rf"{_CUE}\s*{_NUMBER}{_PER_ITEM}{_OTHER_UNIT}", re.I)
+_MONEY_HINGLISH = re.compile(rf"{_NUMBER}\s*(?:₹|rs|rupees|rupaye)?\s*(?:ke andar|se kam|tak)\b", re.I)
+_MINUTES = re.compile(
+    r"\b(?:in|within|under|less than)\s+(?:\d{1,3}\s*(?:-|–|to)\s*)?(\d{1,3})\s*(?:min|mins|mts|minutes)\b", re.I)
+_HOUR = re.compile(r"\b(?:in|within|under|less than)\s+(half an|an|one|1)\s+hour\b", re.I)
 
 
 def stated_limits(message: str) -> dict[str, int]:
-    """Price and time limits written plainly in a message. A backstop for when the model drops them."""
+    """Price and time limits written plainly in a message. A backstop for when the model drops them.
+
+    It only acts when the meaning is clear: a wrong limit would block a good order.
+    """
+    def number(text: str) -> int:
+        return int(text.replace(",", ""))
+
+    money = [number(m.group(2)) for pattern in _MONEY_WITH_CURRENCY for m in pattern.finditer(message)]
+    for match in _MONEY_BARE.finditer(message):
+        value = number(match.group(2))
+        # A bare small number is more likely a count or a time than rupees.
+        if value >= (100 if match.group(1).lower() == "within" else 50):
+            money.append(value)
+    money += [v for m in _MONEY_HINGLISH.finditer(message) if (v := number(m.group(1))) >= 50]
+
     found = {}
-    if money := _MONEY.search(message):
-        found["max_total"] = int(money.group(1))
+    if money := [v for v in money if 0 < v <= 1_000_000]:
+        found["max_total"] = min(money)
     if minutes := _MINUTES.search(message):
         found["max_eta_minutes"] = int(minutes.group(1))
+    elif hour := _HOUR.search(message):
+        found["max_eta_minutes"] = 30 if hour.group(1).lower().startswith("half") else 60
     return found

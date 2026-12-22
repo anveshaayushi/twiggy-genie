@@ -1,6 +1,8 @@
 from datetime import datetime
 from types import SimpleNamespace
 
+import pytest
+
 from app import rules
 
 
@@ -47,3 +49,34 @@ def test_limits_written_in_the_message():
     assert rules.stated_limits("a dessert below ₹150") == {"max_total": 150}
     assert rules.stated_limits("something within 20 mins") == {"max_eta_minutes": 20}
     assert rules.stated_limits("10 paneer biryanis for the office") == {}
+
+
+@pytest.mark.parametrize("terms,labels", [
+    (["peanut butter"], ["peanut"]),
+    (["I am allergic to shellfish and fish"], ["fish", "shellfish"]),
+    (["peanuts, cashews and milk"], ["dairy", "peanut", "tree_nut"]),
+    (["lactose intolerant"], ["dairy"]),
+    (["none", "no allergies", ""], []),
+    (["sesame seeds"], ["sesame"]),
+    (["coconut"], ["coconut"]),  # not a tree nut just because it ends in "nut"
+])
+def test_free_text_allergies(terms, labels):
+    assert rules.normalize_allergens(terms) == labels
+    assert rules.normalize_allergens(labels) == labels  # stored labels stay the same if read again
+
+
+@pytest.mark.parametrize("message,limits", [
+    ("something within 30-40 minutes", {"max_eta_minutes": 40}),
+    ("delivered within 24 hours", {}),
+    ("food for less than 10 people", {}),
+    ("under 300 each", {}),
+    ("under 400 calories", {}),
+    ("within 500 meters", {}),
+    ("in half an hour", {"max_eta_minutes": 30}),
+    ("dinner under 45 mts", {"max_eta_minutes": 45}),
+    ("within 500", {"max_total": 500}),
+    ("budget is 1,500", {"max_total": 1500}),
+    ("kuch spicy, 300 ke andar", {"max_total": 300}),
+])
+def test_limits_are_read_only_when_clear(message, limits):
+    assert rules.stated_limits(message) == limits

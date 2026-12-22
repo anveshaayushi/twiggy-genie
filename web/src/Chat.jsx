@@ -61,6 +61,12 @@ export default function Chat({ token, onChange, onOrder }) {
           ? [...list.slice(0, -1), { ...last, text: last.text + event.text }]
           : [...list, { kind: "genie", text: event.text }];
       });
+    } else if (event.type === "retract") {
+      // The server withdrew what the model wrote this turn: only its own yes/no question may follow.
+      setItems((list) => {
+        const mine = list.findLastIndex((i) => i.kind === "you");
+        return list.filter((i, n) => n <= mine || i.kind !== "genie");
+      });
     } else if (event.type === "tool_call") {
       setItems((list) => [...list, { kind: "tool", name: event.name, arguments: event.arguments }]);
     } else if (event.type === "tool_result") {

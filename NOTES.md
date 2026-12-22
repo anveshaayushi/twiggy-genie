@@ -15,6 +15,23 @@ _Add here, in your own words: what you checked yourself, what you changed, and w
 | Price limits ignored when a tool call left them out | Dry run of the eval script with a naive stand-in model: "under 150" orders came out at ₹272 to ₹478. | Code reads plain limits from the message and adds them to the tool call. |
 | "New chat" kept the old price cap | Found while adding the fix above: limits live on the cart, which New chat did not reset. | New chat clears diet, price and time limits; allergies stay. |
 
+### Found by a separate AI review, then fixed
+
+A second agent that had not seen the code being written attacked the running app. Each item below was reproduced, fixed and given a test.
+
+| Problem | Fix |
+|---|---|
+| Allergies written as "cashew nuts", "shell fish" or "gluten-free" slipped past the filter, and the orders were placed. | Match allergy words inside free text; keep unknown words and ask twice. |
+| A misspelled tool argument (`allergens`) was silently dropped and the dish was added. | Unknown arguments are rejected. |
+| `cancel_order` with an empty id cancelled the latest order. | An order id is required. |
+| Two parallel `place_order` calls with the override flag skipped the second yes. | The flag became a random code that exists only after a refusal. |
+| A stricter diet said during a search was forgotten. | It is saved on the cart. |
+| 100 simultaneous requests gave some 500 errors. Fixing the obvious cause (login held a connection) was not enough; the rerun showed FastAPI also needs a free thread to build the response. | Each endpoint opens and closes its session inside its own body. |
+| NUL bytes, huge numbers or `NaN` caused 500 errors. | Bounds on numbers; 422 for input that cannot be stored. |
+| Genie's model could preview, then ask "add dessert?", and "yes" placed the order. | The preview ends the model's turn; code asks the question. |
+| "Within 30-40 minutes" was read as a ₹30 limit. | Only clear money wording counts. |
+| The eval script gave 17/40 to a model that only said "ok". | Every pass needs its own evidence. |
+
 ## Not yet verified
 
 - Genie with a real model (tests use a scripted one).

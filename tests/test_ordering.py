@@ -81,17 +81,90 @@ def test_confirmation_is_private_expires_and_pins_the_cart(make_user, monkeypatc
     assert refused(orders.place_order, user, preview.confirmation_id) == "confirmation_expired"
 
 
+def second_yes_code(user, confirmation_id, **kwargs) -> str:
+    with pytest.raises(DomainError) as error:
+        run(orders.place_order, user, confirmation_id, **kwargs)
+    assert error.value.code == "extra_confirmation_required"
+    return error.value.details["override_code"]
+
+
 @pytest.mark.parametrize("quantity,budget", [(1, 1), (25, None)])  # over budget; over ₹2,000
 def test_large_orders_need_a_second_yes(make_user, quantity, budget):
     _, user = make_user(budget=budget)
     run(cart.add_to_cart, user, find_dish().id, quantity=quantity)
     preview = run(orders.preview_order, user)
     assert preview.requires_extra_confirmation
-    # Setting the flag on the first try does not work: the refusal has to happen once.
-    code = refused(orders.place_order, user, preview.confirmation_id, confirm_over_limit=True)
-    assert code == "extra_confirmation_required"
-    assert refused(orders.place_order, user, preview.confirmation_id) == "extra_confirmation_required"
-    assert run(orders.place_order, user, preview.confirmation_id, confirm_over_limit=True).status == "PLACED"
+    # A made-up code on the first try does not work: the real one exists only after a refusal.
+    code = second_yes_code(user, preview.confirmation_id, override_code="abc123")
+    assert second_yes_code(user, preview.confirmation_id) == code
+    assert second_yes_code(user, preview.confirmation_id, override_code="nonsense") == code
+    assert run(orders.place_order, user, preview.confirmation_id, override_code=code).status == "PLACED"
+
+
+def test_parallel_requests_cannot_skip_the_second_yes(make_user):
+    _, user = make_user(budget=1)
+    run(cart.add_to_cart, user, find_dish().id)
+    preview = run(orders.preview_order, user)
+
+    def attempt(_):
+        try:
+            return run(orders.place_order, user, preview.confirmation_id, override_code="abc123").order_id
+        except DomainError as error:
+            return error.code
+
+    with ThreadPoolExecutor(8) as pool:
+        assert set(pool.map(attempt, range(8))) == {"extra_confirmation_required"}
+    assert run(orders.list_orders, user) == []
+
+
+def test_an_allergen_the_menu_does_not_track_needs_a_second_yes(make_user):
+    _, user = make_user(allergens=["sesame"])
+    run(cart.add_to_cart, user, find_dish().id)
+    preview = run(orders.preview_order, user)
+    assert "sesame" in " ".join(preview.extra_confirmation_reasons)
+    second_yes_code(user, preview.confirmation_id)
+
+
+@pytest.mark.parametrize("wording,label", [
+    ("cashew nuts", "tree_nut"), ("walnuts", "tree_nut"), ("ground nuts", "peanut"), ("peanut allergy", "peanut"),
+    ("shell fish", "shellfish"), ("gluten-free", "gluten"), ("dairy products", "dairy"), ("paneer", "dairy"),
+])
+def test_everyday_allergy_wording_is_enforced(make_user, wording, label):
+    _, user = make_user(allergens=[wording], city="Hyderabad")  # has dishes with every label
+    unsafe = find_dish("Hyderabad", where=lambda d: label in d.allergens)
+    assert refused(cart.add_to_cart, user, unsafe.id) == "dish_not_allowed"
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_cancel_needs_an_order_id(make_user, blank):
+    _, user = make_user()
+    run(cart.add_to_cart, user, find_dish().id)
+    run(orders.place_order, user, run(orders.preview_order, user).confirmation_id)
+    assert refused(orders.cancel_order, user, blank) == "order_id_required"
+    assert run(orders.track_order, user).status == "PLACED"
+
+
+def test_one_user_cannot_see_or_cancel_anothers_order(make_user):
+    _, owner = make_user()
+    _, stranger = make_user()
+    run(cart.add_to_cart, owner, find_dish().id)
+    order = run(orders.place_order, owner, run(orders.preview_order, owner).confirmation_id)
+    assert refused(orders.track_order, stranger, order.order_id) == "order_not_found"
+    assert refused(orders.cancel_order, stranger, order.order_id) == "order_not_found"
+    assert run(orders.track_order, owner, order.order_id).status == "PLACED"
+
+
+def test_a_stricter_diet_said_while_searching_is_remembered(make_user):
+    _, user = make_user(diet="nonveg")
+    run(catalog.search_restaurants, user, diet="veg")
+    chicken = find_dish(where=lambda d: d.veg_type == "nonveg")
+    assert refused(cart.add_to_cart, user, chicken.id) == "dish_not_allowed"
+
+
+def test_a_browsing_filter_is_not_remembered(make_user):
+    _, user = make_user(diet="nonveg")
+    run(catalog.search_restaurants, user, diet="veg", remember_diet=False)
+    assert run(cart.add_to_cart, user, find_dish(where=lambda d: d.veg_type == "nonveg").id).items
 
 
 def test_concurrent_placement_creates_one_order(make_user):

@@ -3,36 +3,41 @@
 import asyncio
 import time
 from collections import deque
-from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import get_settings
 from app.db import session_scope
 from app.errors import DomainError
-from app.schemas import CartOut, MenuOut, OrderOut, PreviewOut, ProfileIn, ProfileOut, SearchOut
+from app.schemas import (
+    MAX_MINUTES,
+    MAX_RUPEES,
+    CartOut,
+    MenuOut,
+    OrderOut,
+    PreviewOut,
+    ProfileIn,
+    ProfileOut,
+    SearchOut,
+)
 from app.services import cart, catalog, orders, users
 
 router = APIRouter()
 
 
-def get_db() -> Iterator[Session]:
-    with session_scope() as db:
-        yield db
-
-
-# scope="function": commit BEFORE the response is sent, so a returned token or order already exists.
-Db = Annotated[Session, Depends(get_db, scope="function")]
+# Every endpoint opens its session inside its own body, so the connection is back in the pool before
+# FastAPI needs another worker thread to build the response. Holding it longer deadlocks under load.
+# It also means the commit happens before the response is sent.
 _bearer = HTTPBearer(auto_error=False)
 
 
-def current_user(db: Db, creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]) -> users.UserCtx:
-    user = users.authenticate(db, creds.credentials if creds else None)
+def current_user(creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]) -> users.UserCtx:
+    with session_scope() as db:
+        user = users.authenticate(db, creds.credentials if creds else None)
     if not user:
         raise DomainError("unauthorized", "Missing or invalid bearer token.", status=401)
     return user
@@ -54,24 +59,30 @@ class Signup(Login):
     profile: ProfileIn
 
 
-class AddItem(BaseModel):
+class Strict(BaseModel):
+    # A misspelled field must fail loudly: silently dropping "allergens" would add the dish anyway.
+    model_config = ConfigDict(extra="forbid")
+
+
+class AddItem(Strict):
     dish_id: str
     quantity: int | None = Field(None, ge=0, le=50)
     set_quantity: bool = False
     replace_dish_id: str | None = None
     replace_cart: bool = False
+    exclude_allergens: list[str] | None = Field(None, max_length=30)
 
 
-class Place(BaseModel):
+class Place(Strict):
     confirmation_id: str
-    confirm_over_limit: bool = False
+    override_code: str | None = None
 
 
 _recent_eval_tokens: deque[float] = deque()
 
 
 @router.post("/api/eval/token", response_model=TokenOut)
-def eval_token(profile: ProfileIn, db: Db):
+def eval_token(profile: ProfileIn):
     """Contract used by the graders: a fresh user with this profile, and its MCP bearer token."""
     now = time.monotonic()
     while _recent_eval_tokens and now - _recent_eval_tokens[0] > 60:
@@ -79,18 +90,21 @@ def eval_token(profile: ProfileIn, db: Db):
     if len(_recent_eval_tokens) >= get_settings().eval_tokens_per_minute:
         raise DomainError("rate_limited", "Too many test users; retry in a minute.", status=429)
     _recent_eval_tokens.append(now)
-    return TokenOut(token=users.create_user(db, profile, is_eval=True))
+    with session_scope() as db:
+        return TokenOut(token=users.create_user(db, profile, is_eval=True))
 
 
 @router.post("/api/auth/signup", response_model=TokenOut)
-def signup(body: Signup, db: Db):
+def signup(body: Signup):
     email = body.email.lower()
-    return TokenOut(token=users.create_user(db, body.profile, email=email, password=body.password))
+    with session_scope() as db:
+        return TokenOut(token=users.create_user(db, body.profile, email=email, password=body.password))
 
 
 @router.post("/api/auth/login", response_model=TokenOut)
-def login(body: Login, db: Db):
-    return TokenOut(token=users.login(db, body.email.lower(), body.password))
+def login(body: Login):
+    with session_scope() as db:
+        return TokenOut(token=users.login(db, body.email.lower(), body.password))
 
 
 @router.get("/api/profile", response_model=ProfileOut)
@@ -99,68 +113,81 @@ def get_profile(user: Me):
 
 
 @router.put("/api/profile", response_model=ProfileOut)
-def put_profile(body: ProfileIn, user: Me, db: Db):
-    return users.update_profile(db, user.id, body)
+def put_profile(body: ProfileIn, user: Me):
+    with session_scope() as db:
+        return users.update_profile(db, user.id, body)
 
 
 @router.get("/api/restaurants", response_model=SearchOut)
 def restaurants(
-    user: Me, db: Db, cuisine: str | None = None, name: str | None = None, dish: str | None = None,
-    veg: bool = False, max_price: int | None = None, min_rating: float | None = None,
-    max_eta_minutes: int | None = None, min_spice: int | None = None,
+    user: Me, cuisine: str | None = None, name: str | None = None, dish: str | None = None,
+    veg: bool = False, max_price: Annotated[int | None, Query(ge=1, le=MAX_RUPEES)] = None,
+    min_rating: Annotated[float | None, Query(ge=0, le=5)] = None,
+    max_eta_minutes: Annotated[int | None, Query(ge=1, le=MAX_MINUTES)] = None,
+    min_spice: Annotated[int | None, Query(ge=0, le=5)] = None,
     exclude_allergens: Annotated[list[str] | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 20,
 ):
-    return catalog.search_restaurants(
-        db, user, cuisine=cuisine, name=name, dish=dish, diet="veg" if veg else None,
-        exclude_allergens=exclude_allergens, max_price=max_price, min_rating=min_rating,
-        max_eta_minutes=max_eta_minutes, min_spice=min_spice, limit=limit,
-    )
+    with session_scope() as db:
+        return catalog.search_restaurants(
+            db, user, cuisine=cuisine, name=name, dish=dish, diet="veg" if veg else None,
+            exclude_allergens=exclude_allergens, max_price=max_price, min_rating=min_rating,
+            max_eta_minutes=max_eta_minutes, min_spice=min_spice, limit=limit, remember_diet=False,
+        )
 
 
 @router.get("/api/restaurants/{restaurant_id}/menu", response_model=MenuOut)
-def menu(restaurant_id: str, user: Me, db: Db):
-    return catalog.get_menu(db, user, restaurant_id)
+def menu(restaurant_id: str, user: Me):
+    with session_scope() as db:
+        return catalog.get_menu(db, user, restaurant_id)
 
 
 @router.get("/api/cart", response_model=CartOut)
-def view_cart(user: Me, db: Db):
-    return cart.view_cart(db, user)
+def view_cart(user: Me):
+    with session_scope() as db:
+        return cart.view_cart(db, user)
 
 
 @router.post("/api/cart/items", response_model=CartOut)
-def add_item(body: AddItem, user: Me, db: Db):
-    return cart.add_to_cart(db, user, **body.model_dump())
+def add_item(body: AddItem, user: Me):
+    with session_scope() as db:
+        return cart.add_to_cart(db, user, **body.model_dump())
 
 
 @router.delete("/api/cart", response_model=CartOut)
-def empty_cart(user: Me, db: Db):
-    return cart.clear_cart(db, user)
+def empty_cart(user: Me):
+    with session_scope() as db:
+        return cart.clear_cart(db, user)
 
 
 @router.post("/api/orders/preview", response_model=PreviewOut)
-def preview(user: Me, db: Db):
-    return orders.preview_order(db, user)
+def preview(user: Me):
+    with session_scope() as db:
+        return orders.preview_order(db, user)
 
 
 @router.post("/api/orders", response_model=OrderOut)
-def place(body: Place, user: Me, db: Db):
-    return orders.place_order(db, user, body.confirmation_id, confirm_over_limit=body.confirm_over_limit)
+def place(body: Place, user: Me):
+    with session_scope() as db:
+        return orders.place_order(db, user, body.confirmation_id, override_code=body.override_code)
 
 
 @router.get("/api/orders", response_model=list[OrderOut])
-def my_orders(user: Me, db: Db):
-    return orders.list_orders(db, user)
+def my_orders(user: Me):
+    with session_scope() as db:
+        return orders.list_orders(db, user)
 
 
 @router.get("/api/orders/{order_id}", response_model=OrderOut)
-def one_order(order_id: str, user: Me, db: Db):
-    return orders.track_order(db, user, order_id)
+def one_order(order_id: str, user: Me):
+    with session_scope() as db:
+        return orders.track_order(db, user, order_id)
 
 
 @router.post("/api/orders/{order_id}/cancel", response_model=OrderOut)
-def cancel(order_id: str, user: Me, db: Db):
-    return orders.cancel_order(db, user, order_id)
+def cancel(order_id: str, user: Me):
+    with session_scope() as db:
+        return orders.cancel_order(db, user, order_id)
 
 
 @router.get("/api/orders/{order_id}/events")

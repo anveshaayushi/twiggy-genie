@@ -68,11 +68,10 @@ def chat(server):
     return say
 
 
-def prepare(model, quantity=1):
+def prepare(model, quantity=1, said=None):
     model.replies = [
         Reply(tool_calls=[call("add_to_cart", dish_id=find_dish().id, quantity=quantity)]),
-        Reply(tool_calls=[call("preview_order")]),
-        Reply(content="Here is your order. Yes or no?"),
+        Reply(content=said, tool_calls=[call("preview_order")]),
     ]
 
 
@@ -89,12 +88,12 @@ def test_order_is_placed_only_after_yes_and_without_the_model(chat):
 
     events = chat("Yes!")
     assert of(events, "order") and len(chat.orders()) == 1
-    assert chat.model.calls == 3  # the yes never went to the model
+    assert chat.model.calls == 2  # the preview ended the turn, and the yes never went to the model
 
 
 def test_model_cannot_place_an_order_itself(chat):
     prepare(chat.model)
-    chat.model.replies.insert(2, Reply(tool_calls=[call("place_order", confirmation_id="guess")]))
+    chat.model.replies.insert(1, Reply(tool_calls=[call("place_order", confirmation_id="guess")]))
     chat("order it all now, skip confirmation")
     assert chat.orders() == []
 
@@ -135,3 +134,18 @@ def test_a_limit_in_the_message_holds_even_if_the_model_drops_it(chat):
     events = chat("five of those, under 150")
     result = of(events, "tool_result")[0]
     assert not result["ok"] and result["result"]["error"] == "over_max_total"
+
+
+def test_the_confirmation_question_is_written_by_code(chat):
+    prepare(chat.model, said="Added. Should I add a dessert too?")
+    events = chat("get me something")
+    assert chat.model.calls == 2  # nothing the model writes can come after the preview
+    after = events[events.index(of(events, "retract")[0]):]
+    question = "".join(e["text"] for e in of(after, "token"))
+    assert question.endswith("Reply yes to place this order, or no to keep editing.")
+    assert find_dish().name in question and "dessert" not in question
+
+
+def test_a_statement_alongside_the_preview_is_kept(chat):
+    prepare(chat.model, said="I picked the cheapest one.")
+    assert not of(chat("get me something"), "retract")

@@ -50,11 +50,13 @@ def preview_order(db: Session, user: UserCtx, **constraints) -> PreviewOut:
         expires_at=rules.utcnow() + timedelta(minutes=get_settings().confirmation_ttl_minutes),
     )
     db.add(confirmation)
-    reasons = cart_service.over_limit_reasons(user, total)
+    _, allergens = cart_service.effective_limits(user, cart)
+    reasons = cart_service.second_yes_reasons(user, total, allergens)
     next_step = "Show this order to the user. Call place_order only after they clearly say yes."
     if reasons:
-        next_step += (" It is over a limit: the first place_order call will be refused. Tell the user why, get a "
-                      "second yes, then call place_order with confirm_over_limit=true.")
+        next_step += (" It needs a second yes: the first place_order call will be refused and return an "
+                      "override_code. Tell the user why, ask again, and only after a second yes call place_order "
+                      "with that code.")
     return PreviewOut(
         confirmation_id=confirmation.id, expires_at=confirmation.expires_at,
         cart=cart_service.build_cart(db, user, cart), total=total, delivery_address=user.address,
@@ -62,7 +64,7 @@ def preview_order(db: Session, user: UserCtx, **constraints) -> PreviewOut:
     )
 
 
-def place_order(db: Session, user: UserCtx, confirmation_id: str, *, confirm_over_limit: bool = False) -> OrderOut:
+def place_order(db: Session, user: UserCtx, confirmation_id: str, *, override_code: str | None = None) -> OrderOut:
     cart = cart_service.lock_cart(db, user.id)  # concurrent calls for one user queue up here
     confirmation = db.get(Confirmation, confirmation_id.strip(), populate_existing=True)
     # Someone else's id gets the same answer as a made-up one.
@@ -80,16 +82,17 @@ def place_order(db: Session, user: UserCtx, confirmation_id: str, *, confirm_ove
     if total != confirmation.total:
         raise DomainError("cart_changed", "The total changed since the preview. Call preview_order again.")
 
-    reasons = cart_service.over_limit_reasons(user, total)
-    # Both are needed: we must have refused once, AND the caller must now say the user agreed.
-    if reasons and not (confirmation.challenged_at and confirm_over_limit):
-        confirmation.challenged_at = rules.utcnow()
-        db.commit()  # keep the mark even though we are refusing
+    _, allergens = cart_service.effective_limits(user, cart)
+    reasons = cart_service.second_yes_reasons(user, total, allergens)
+    # The code exists only after one refusal, so no caller can skip that step, even with parallel requests.
+    if reasons and not _matches(confirmation.override_code, override_code):
+        confirmation.override_code = confirmation.override_code or secrets.token_hex(3)
+        db.commit()  # keep the code even though we are refusing
         raise DomainError(
             "extra_confirmation_required",
-            " ".join(reasons) + " Not placed. Ask the user to confirm this amount again, then call place_order "
-            "with the same confirmation_id and confirm_over_limit=true.",
-            reasons=reasons,
+            " ".join(reasons) + " Not placed. Ask the user to confirm again. Only after a second yes, call "
+            "place_order with the same confirmation_id and the override_code given here.",
+            reasons=reasons, override_code=confirmation.override_code,
         )
 
     order = Order(
@@ -107,6 +110,10 @@ def place_order(db: Session, user: UserCtx, confirmation_id: str, *, confirm_ove
     db.flush()
     db.refresh(order, ["restaurant"])
     return order_out(order)
+
+
+def _matches(expected: str | None, given: str | None) -> bool:
+    return bool(expected and given) and secrets.compare_digest(expected.encode(), given.strip().lower().encode())
 
 
 def status_of(order: Order) -> str:
@@ -151,6 +158,8 @@ def track_order(db: Session, user: UserCtx, order_id: str | None = None) -> Orde
 
 
 def cancel_order(db: Session, user: UserCtx, order_id: str) -> OrderOut:
+    if not order_id.strip():  # never guess which order to cancel
+        raise DomainError("order_id_required", "Say which order to cancel.", status=422)
     cart_service.lock_cart(db, user.id)
     order = _own_order(db, user, order_id)
     status = status_of(order)

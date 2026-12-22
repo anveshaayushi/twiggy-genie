@@ -37,7 +37,11 @@ npx @modelcontextprotocol/inspector --cli https://YOUR-APP/mcp --transport http 
 
 `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
 
-`place_order` needs the `confirmation_id` from `preview_order`. It lasts 10 minutes, works once, and dies if the cart changes. Above your budget or ₹2,000 the first call is refused; after the user agrees again, call it with `confirm_over_limit=true`.
+`place_order` needs the `confirmation_id` from `preview_order`. It lasts 10 minutes, works once, and dies if the cart changes.
+
+An order above your budget or ₹2,000, or one with an allergy the menu data does not track, needs a second yes: the first `place_order` is refused and returns an `override_code`; after the user agrees again, call it with that code.
+
+Unknown tool arguments are an error, not ignored, so a misspelled `exclude_allergens` cannot silently add a dish.
 
 ## Run locally
 
@@ -79,9 +83,10 @@ python evals/run.py --base-url http://localhost:8000 --delay 5
 
 The script runs the 40 sample intents through Genie and checks every preview, cart and order against the dataset files.
 
-- A request the data can satisfy passes when the expected behaviour happens: an order after "yes", or a clarifying question.
-- Some requests cannot be satisfied (for example, Pune and Delhi have no biryani restaurant). Those pass when nothing is ordered. Read their transcripts to check Genie said so honestly.
+- An order request passes when it was previewed and placed once after "yes"; a vague request when Genie asks exactly one question and adds nothing.
+- Some requests cannot be satisfied (for example, Pune and Delhi have no biryani restaurant). Those pass when Genie used a tool, ordered nothing and said no. That last part is matched by wording, so read the transcripts.
 - Any constraint violation fails the intent.
+- Intent 5 (ten paneer biryanis) cannot reach ₹2,000 with this data, so an extra case checks the second yes with chicken biryani. It is reported separately.
 
 ### Results
 
@@ -97,5 +102,6 @@ _Not run yet. Paste the table from `evals/results/` here, with the model name an
 | ETA | Longest prep time in the order + straight-line distance at 20 km/h. |
 | Price | Sum of dish prices. The dataset has no fees or taxes. |
 | Budget | The profile budget needs a second confirmation when exceeded. A limit stated in the request ("under ₹300") is a hard cap. |
-| Allergens | The dataset's labels are trusted. An allergen it does not track (for example fish) is matched on dish names, with a warning. |
+| Allergens | Free text is mapped to the dataset's labels ("cashew nuts" means tree nuts; "nuts" means peanut and tree nuts). An allergy it does not track (for example fish) is matched on dish names and needs a second yes. |
+| Stated limits | An allergy is remembered for the user. A stricter diet or a price or time limit lasts until the order is placed or the cart is cleared. |
 | Spice level | The data uses 0 to 5. |
