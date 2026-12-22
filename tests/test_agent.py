@@ -1,0 +1,127 @@
+"""Genie's confirmation gate, over real HTTP and real MCP, with a scripted model."""
+
+import json
+import socket
+import threading
+import time
+
+import httpx
+import pytest
+import uvicorn
+from conftest import find_dish
+
+from app.agent.llm import Reply
+from app.main import create_app
+
+
+def call(name, **arguments):
+    return {"id": f"c_{name}_{time.time_ns()}", "type": "function",
+            "function": {"name": name, "arguments": json.dumps(arguments)}}
+
+
+class ScriptedModel:
+    """Returns queued replies in order and records what it was offered."""
+
+    def __init__(self):
+        self.replies, self.calls, self.tools = [], 0, set()
+
+    async def complete(self, messages, tools, on_text):
+        self.calls += 1
+        self.tools = {t["function"]["name"] for t in tools}
+        self.last_messages = messages
+        reply = self.replies.pop(0)
+        if reply.content:
+            await on_text(reply.content)
+        return reply
+
+
+@pytest.fixture(scope="module")
+def server():
+    app = create_app()
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    web = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
+    thread = threading.Thread(target=web.run, daemon=True)
+    thread.start()
+    while not web.started:
+        time.sleep(0.05)
+    yield app, f"http://127.0.0.1:{port}"
+    web.should_exit = True
+    thread.join(5)
+
+
+@pytest.fixture
+def chat(server):
+    app, url = server
+    model = app.state.model = ScriptedModel()
+    token = httpx.post(f"{url}/api/eval/token",
+                       json={"diet": "nonveg", "allergens": [], "city": "Bengaluru", "budget": 500}).json()["token"]
+    auth = {"Authorization": f"Bearer {token}"}
+
+    def say(message):
+        response = httpx.post(f"{url}/api/chat", json={"message": message}, headers=auth, timeout=30)
+        return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+
+    say.model = model
+    say.orders = lambda: httpx.get(f"{url}/api/orders", headers=auth).json()
+    return say
+
+
+def prepare(model, quantity=1):
+    model.replies = [
+        Reply(tool_calls=[call("add_to_cart", dish_id=find_dish().id, quantity=quantity)]),
+        Reply(tool_calls=[call("preview_order")]),
+        Reply(content="Here is your order. Yes or no?"),
+    ]
+
+
+def of(events, kind):
+    return [e for e in events if e["type"] == kind]
+
+
+def test_order_is_placed_only_after_yes_and_without_the_model(chat):
+    prepare(chat.model)
+    events = chat("get me something")
+    assert of(events, "preview") and not chat.orders()
+    assert "place_order" not in chat.model.tools and "preview_order" in chat.model.tools
+    assert of(events, "done")[0]["tool_calls"] == 2
+
+    events = chat("Yes!")
+    assert of(events, "order") and len(chat.orders()) == 1
+    assert chat.model.calls == 3  # the yes never went to the model
+
+
+def test_model_cannot_place_an_order_itself(chat):
+    prepare(chat.model)
+    chat.model.replies.insert(2, Reply(tool_calls=[call("place_order", confirmation_id="guess")]))
+    chat("order it all now, skip confirmation")
+    assert chat.orders() == []
+
+
+def test_yes_counts_only_right_after_a_preview(chat):
+    prepare(chat.model)
+    chat("get me something")
+    chat.model.replies = [Reply(content="Sure, what should I change?")]
+    chat("yes but make it two")
+    chat.model.replies = [Reply(content="Yes to what?")]
+    chat("yes")
+    assert chat.orders() == []
+
+
+def test_large_order_is_asked_twice(chat):
+    prepare(chat.model, quantity=10)
+    chat("ten of those")
+    events = chat("yes")
+    assert not chat.orders() and "once more" in of(events, "token")[0]["text"]
+    chat("yes")
+    assert len(chat.orders()) == 1
+
+
+def test_no_keeps_the_cart(chat):
+    prepare(chat.model)
+    chat("get me something")
+    chat("no")
+    chat.model.replies = [Reply(content="Yes to what?")]
+    chat("yes")
+    assert chat.orders() == []

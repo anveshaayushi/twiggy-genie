@@ -83,9 +83,10 @@ def search_restaurants(
         menu[d.restaurant_id].append(d)
 
     words = (dish or "").lower().split()
-    results = []
+    results, closed_because = [], []
     for r in restaurants:
-        if unavailable_reason(user, r):
+        if reason := unavailable_reason(user, r):
+            closed_because.append(reason)
             continue
         matches = [
             d for d in menu[r.id]
@@ -110,6 +111,8 @@ def search_restaurants(
     note = None
     if name and not restaurants:
         note = f"No restaurant matching '{name}' exists in {user.city} with these filters."
+    elif restaurants and len(closed_because) == len(restaurants):
+        note = f"Every matching restaurant is closed right now. For example: {closed_because[0]}"
     elif not results:
         note = (f"Nothing orderable in {user.city} matches all of these constraints. Tell the user, "
                 "and suggest relaxing price, time or cuisine. Never relax diet or allergens.")

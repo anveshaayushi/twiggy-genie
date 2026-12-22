@@ -8,6 +8,9 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import api
+from app.agent import router as agent_router
+from app.agent.llm import OpenAICompatModel
+from app.config import get_settings
 from app.errors import DomainError
 from app.mcp_server import McpGate, build_server, transport_security
 from app.seed import seed
@@ -28,6 +31,10 @@ def create_app() -> FastAPI:
             yield
 
     app = FastAPI(title="Twiggy Commerce API", lifespan=lifespan)
+    settings = get_settings()
+    configured = settings.llm_api_key and settings.llm_model
+    app.state.model = (OpenAICompatModel(settings.llm_api_key, settings.llm_base_url, settings.llm_model)
+                       if configured else None)
 
     @app.exception_handler(DomainError)
     async def domain_error(_: Request, error: DomainError):
@@ -38,6 +45,7 @@ def create_app() -> FastAPI:
         return {"ok": True}
 
     app.include_router(api.router)
+    app.include_router(agent_router.router)
     app.router.routes.extend(mcp_app.routes)  # the /mcp route itself
     app.add_middleware(McpGate)
     if WEB_DIR.is_dir():
