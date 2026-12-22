@@ -103,8 +103,9 @@ Model `gemini-3.5-flash-lite` (free tier), 23 December 2026, commit `fbb44bd`, o
 | Average tool calls | 3.4 |
 | Latency per intent, median / p95 (s) | 11.4 / 30.2 |
 | Tokens (input / output) | 462419 / 3337 |
+| Cost (USD, at list price) | 0.147 |
 
-The extra case (ten chicken biryanis, second yes above ₹2,000) passed. Cost is left out: no prices were set for this run.
+The extra case (ten chicken biryanis, second yes above ₹2,000) passed. Cost was not recorded during the run (no prices were set), so it is computed from the token counts at the paid list price, $0.30 per million input tokens and $2.50 per million output: about $0.15 for the 40 requests, under half a cent each. The run itself was on the free tier.
 
 How to read this:
 
