@@ -1,0 +1,41 @@
+from datetime import datetime
+from types import SimpleNamespace
+
+from app import rules
+
+
+def dish(name="Dish", veg_type="veg", jain=False, allergens=()):
+    return SimpleNamespace(name=name, veg_type=veg_type, jain_friendly=jain, allergens=list(allergens))
+
+
+def test_diet_ladder():
+    egg, chicken, potato = dish(veg_type="egg"), dish(veg_type="nonveg"), dish(jain=False)
+    assert rules.violation(egg, "veg", []) and rules.violation(egg, "jain", [])
+    assert rules.violation(egg, "eggetarian", []) is None
+    assert rules.violation(chicken, "eggetarian", [])
+    assert rules.violation(potato, "jain", []) and rules.violation(potato, "veg", []) is None
+    assert rules.stricter_diet("veg", None, "nonveg") == "veg"
+
+
+def test_allergen_words_are_normalised():
+    assert rules.normalize_allergens(["Peanuts", "tree nuts", "Milk", "eggs"]) == ["dairy", "egg", "peanut", "tree_nut"]
+    assert rules.normalize_allergens(["nuts"]) == ["peanut", "tree_nut"]
+
+
+def test_unlisted_allergen_is_matched_on_the_name():
+    assert rules.violation(dish("Fish Fry", "nonveg"), "nonveg", ["fish"])
+    assert rules.violation(dish("Jeera Rice"), "nonveg", ["fish"]) is None
+
+
+def test_opening_hours_wrap_past_midnight():
+    def at(hour):
+        return datetime(2026, 12, 22, hour, 0, tzinfo=rules.IST)
+
+    assert rules.within_hours("18:00-02:00", at(23)) and rules.within_hours("18:00-02:00", at(1))
+    assert not rules.within_hours("18:00-02:00", at(12))
+    assert not rules.within_hours("10:00-23:00", at(3))
+
+
+def test_city_aliases():
+    assert rules.normalize_city(" bombay ") == "Mumbai"
+    assert rules.normalize_city("Goa") is None
