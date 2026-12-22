@@ -4,3 +4,6 @@ line-length = 110
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

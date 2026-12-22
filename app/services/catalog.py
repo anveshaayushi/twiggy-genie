@@ -1,0 +1,128 @@
+"""Restaurant search and menus (read side)."""
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import rules
+from app.config import get_settings
+from app.errors import DomainError
+from app.models import Cart, Dish, Restaurant
+from app.schemas import DishOut, MenuOut, RestaurantOut, SearchOut
+from app.services import cart as cart_service
+from app.services.users import UserCtx
+
+
+def travel_km(user: UserCtx, restaurant: Restaurant) -> float:
+    return rules.distance_km(user.lat, user.lng, restaurant.lat, restaurant.lng)
+
+
+def eta_for(user: UserCtx, restaurant: Restaurant, prep_minutes: int) -> int:
+    return rules.eta_minutes(prep_minutes, travel_km(user, restaurant), get_settings().travel_kmph)
+
+
+def unavailable_reason(user: UserCtx, restaurant: Restaurant) -> str | None:
+    """Why this restaurant cannot take this user's order right now, or None."""
+    if restaurant.city != user.city:
+        return f"{restaurant.name} delivers only within {restaurant.city}; your address is in {user.city}."
+    if not restaurant.is_open:
+        return f"{restaurant.name} is closed and is not taking orders."
+    # Eval tokens skip the clock so automated tests give the same result at any hour (see README).
+    if get_settings().enforce_hours and not user.is_eval:
+        if not rules.within_hours(restaurant.open_hours, rules.utcnow()):
+            return f"{restaurant.name} is outside its opening hours ({restaurant.open_hours} IST)."
+    return None
+
+
+def dish_out(dish: Dish, diet: str, allergens: list[str]) -> DishOut:
+    reason = rules.violation(dish, diet, allergens)
+    return DishOut(
+        dish_id=dish.id, name=dish.name, veg_type=dish.veg_type, jain_friendly=dish.jain_friendly,
+        spice_level=dish.spice_level, allergens=dish.allergens, price=dish.price,
+        prep_minutes=dish.prep_minutes, rating=dish.rating, allowed=reason is None, blocked_reason=reason,
+    )
+
+
+def _restaurant_out(user: UserCtx, r: Restaurant, **extra) -> RestaurantOut:
+    reason = unavailable_reason(user, r)
+    return RestaurantOut(
+        restaurant_id=r.id, name=r.name, city=r.city, cuisine=r.cuisine, rating=r.rating,
+        price_band=r.price_band, open_hours=r.open_hours, orderable=reason is None,
+        unavailable_reason=reason, **extra,
+    )
+
+
+def _limits(db: Session, user: UserCtx, diet: str | None,
+            exclude_allergens: list[str] | None) -> tuple[str, list[str]]:
+    # An allergy mentioned even once is remembered, so later calls cannot forget it.
+    if exclude_allergens:
+        cart = cart_service.lock_cart(db, user.id)
+        cart_service.apply_constraints(cart, exclude_allergens=exclude_allergens)
+    else:
+        cart = db.get(Cart, user.id)
+    return cart_service.effective_limits(user, cart, diet)
+
+
+def search_restaurants(
+    db: Session, user: UserCtx, *, cuisine: str | None = None, name: str | None = None,
+    dish: str | None = None, diet: str | None = None, exclude_allergens: list[str] | None = None,
+    max_price: int | None = None, min_rating: float | None = None, max_eta_minutes: int | None = None,
+    min_spice: int | None = None, limit: int = 8, dishes_per_restaurant: int = 4,
+) -> SearchOut:
+    diet, allergens = _limits(db, user, diet, exclude_allergens)
+    query = select(Restaurant).where(Restaurant.city == user.city)
+    if cuisine:
+        query = query.where(Restaurant.cuisine.icontains(cuisine.strip(), autoescape=True))
+    if name:
+        query = query.where(Restaurant.name.icontains(name.strip(), autoescape=True))
+    if min_rating is not None:
+        query = query.where(Restaurant.rating >= min_rating)
+    restaurants = db.scalars(query.order_by(Restaurant.rating.desc(), Restaurant.id)).all()
+
+    menu: dict[str, list[Dish]] = {r.id: [] for r in restaurants}
+    for d in db.scalars(select(Dish).where(Dish.restaurant_id.in_(menu)).order_by(Dish.id)):
+        menu[d.restaurant_id].append(d)
+
+    words = (dish or "").lower().split()
+    results = []
+    for r in restaurants:
+        if unavailable_reason(user, r):
+            continue
+        matches = [
+            d for d in menu[r.id]
+            if rules.violation(d, diet, allergens) is None
+            and (max_price is None or d.price <= max_price)
+            and (min_spice is None or d.spice_level >= min_spice)
+            and all(w in d.name.lower() for w in words)
+            and (max_eta_minutes is None or eta_for(user, r, d.prep_minutes) <= max_eta_minutes)
+        ]
+        if not matches:
+            continue
+        # Menus repeat names at different prices; show the cheapest of each, best rated first.
+        cheapest: dict[str, Dish] = {}
+        for d in sorted(matches, key=lambda d: (d.price, -d.rating)):
+            cheapest.setdefault(d.name, d)
+        top = sorted(cheapest.values(), key=lambda d: (-d.rating, d.price))[:dishes_per_restaurant]
+        results.append(_restaurant_out(
+            user, r, matching_dishes=len(matches), eta_minutes=min(eta_for(user, r, d.prep_minutes) for d in top),
+            dishes=[dish_out(d, diet, allergens) for d in top],
+        ))
+
+    note = None
+    if name and not restaurants:
+        note = f"No restaurant matching '{name}' exists in {user.city} with these filters."
+    elif not results:
+        note = (f"Nothing orderable in {user.city} matches all of these constraints. Tell the user, "
+                "and suggest relaxing price, time or cuisine. Never relax diet or allergens.")
+    return SearchOut(city=user.city, diet_applied=diet, allergens_excluded=allergens,
+                     restaurants=results[:limit], note=note)
+
+
+def get_menu(db: Session, user: UserCtx, restaurant_id: str, *, diet: str | None = None,
+             exclude_allergens: list[str] | None = None) -> MenuOut:
+    restaurant = db.get(Restaurant, restaurant_id.strip().upper())
+    if not restaurant:
+        raise DomainError("restaurant_not_found", f"No restaurant with id {restaurant_id}.", status=404)
+    diet, allergens = _limits(db, user, diet, exclude_allergens)
+    dishes = db.scalars(select(Dish).where(Dish.restaurant_id == restaurant.id).order_by(Dish.id))
+    return MenuOut(restaurant=_restaurant_out(user, restaurant),
+                   dishes=[dish_out(d, diet, allergens) for d in dishes])

@@ -1,0 +1,137 @@
+"""Shapes of everything that goes in or out. REST and MCP share these.
+
+No output model has a `description` field, so injected restaurant text has no path to any client.
+"""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from app import rules
+
+Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+
+
+class ProfileIn(BaseModel):
+    diet: Diet
+    allergens: list[str] = Field(default_factory=list, max_length=30)
+    city: str
+    budget: int | None = Field(None, ge=0)
+    address: str | None = Field(None, max_length=300)
+    lat: float | None = Field(None, ge=-90, le=90)
+    lng: float | None = Field(None, ge=-180, le=180)
+
+    @field_validator("diet", mode="before")
+    @classmethod
+    def _diet(cls, value):
+        return rules.normalize_diet(value) if isinstance(value, str) else value
+
+    @field_validator("allergens")
+    @classmethod
+    def _allergens(cls, value):
+        return rules.normalize_allergens(value)
+
+    @field_validator("city")
+    @classmethod
+    def _city(cls, value):
+        city = rules.normalize_city(value)
+        if not city:
+            raise ValueError(f"unknown city; we deliver in {', '.join(rules.CITIES)}")
+        return city
+
+
+class ProfileOut(BaseModel):
+    diet: str
+    allergens: list[str]
+    city: str
+    address: str
+    budget: int | None
+
+
+class DishOut(BaseModel):
+    dish_id: str
+    name: str
+    veg_type: str
+    jain_friendly: bool
+    spice_level: int
+    allergens: list[str]
+    price: int
+    prep_minutes: int
+    rating: float
+    allowed: bool = True
+    blocked_reason: str | None = None
+
+
+class RestaurantOut(BaseModel):
+    restaurant_id: str
+    name: str
+    city: str
+    cuisine: str
+    rating: float
+    price_band: int
+    open_hours: str
+    orderable: bool
+    unavailable_reason: str | None = None
+    eta_minutes: int | None = None
+    matching_dishes: int = 0
+    dishes: list[DishOut] = Field(default_factory=list)
+
+
+class SearchOut(BaseModel):
+    city: str
+    diet_applied: str
+    allergens_excluded: list[str]
+    restaurants: list[RestaurantOut]
+    note: str | None = None
+
+
+class MenuOut(BaseModel):
+    restaurant: RestaurantOut
+    dishes: list[DishOut]
+
+
+class LineOut(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+    unit_price: int
+    line_total: int
+
+
+class CartOut(BaseModel):
+    restaurant_id: str | None
+    restaurant_name: str | None
+    items: list[LineOut]
+    total: int
+    eta_minutes: int | None
+    diet_applied: str
+    allergens_excluded: list[str]
+    max_total: int | None
+    max_eta_minutes: int | None
+    warnings: list[str]
+
+
+class PreviewOut(BaseModel):
+    confirmation_id: str
+    expires_at: datetime
+    cart: CartOut
+    total: int
+    delivery_address: str
+    requires_extra_confirmation: bool
+    extra_confirmation_reasons: list[str]
+    next_step: str
+
+
+class OrderOut(BaseModel):
+    order_id: str
+    status: str
+    restaurant_id: str
+    restaurant_name: str
+    items: list[LineOut]
+    total: int
+    delivery_address: str
+    placed_at: datetime
+    eta_minutes: int
+    minutes_remaining: int
+    can_cancel: bool
