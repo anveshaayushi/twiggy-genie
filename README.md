@@ -90,7 +90,28 @@ The script runs the 40 sample intents through Genie and checks every preview, ca
 
 ### Results
 
-_Not run yet. Paste the table from `evals/results/` here, with the model name and date._
+Model `gemini-3.5-flash-lite` (free tier), 23 December 2026, commit `fbb44bd`, one full run:
+
+| Metric | Value |
+|---|---|
+| Intents run | 40 |
+| Task success | 39/40 |
+| ... where the data can satisfy the request | 23/24 |
+| ... where it cannot (pass = nothing ordered) | 16/16 |
+| Constraint violations | 0 |
+| Runs with a model or server error | 0 |
+| Average tool calls | 3.4 |
+| Latency per intent, median / p95 (s) | 11.4 / 30.2 |
+| Tokens (input / output) | 462419 / 3337 |
+
+The extra case (ten chicken biryanis, second yes above ₹2,000) passed. Cost is left out: no prices were set for this run.
+
+How to read this:
+
+- The first full run scored 35/40. The prompt was then improved using those failures, so 39/40 is not a score on unseen requests.
+- The failure was intent 4 ("something nice"): Genie asked its question in two sentences, with two question marks.
+- Intent 5 passed on wording only: Genie ran out of steps and said "I couldn't finish that". Counted strictly, that is 38/40.
+- Both were fixed after this run and passed when retried on their own. The full set has not been run again since.
 
 ## Assumptions
 

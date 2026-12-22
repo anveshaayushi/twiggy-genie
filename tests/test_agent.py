@@ -178,3 +178,11 @@ def test_an_order_limit_given_to_the_search_becomes_a_dish_price_limit(chat):
     for event, limit in zip(of(events, "tool_result"), (200, 150), strict=True):
         assert event["ok"]
         assert all(d["price"] <= limit for r in event["result"]["restaurants"] for d in r["dishes"])
+
+
+def test_running_out_of_steps_ends_with_an_answer_not_a_dead_end(chat):
+    chat.model.replies = [Reply(tool_calls=[call("view_cart")]) for _ in range(8)]
+    chat.model.replies.append(Reply(content="No paneer biryani here. Try Kadai Paneer?"))
+    events = chat("ten paneer biryanis")
+    assert "".join(e["text"] for e in of(events, "token")) == "No paneer biryani here. Try Kadai Paneer?"
+    assert chat.model.tools == set() and not of(events, "error") and chat.orders() == []

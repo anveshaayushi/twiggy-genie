@@ -30,8 +30,8 @@ class OpenAICompatModel:
     async def complete(self, messages: list[dict], tools: list[dict],
                        on_text: Callable[[str], Awaitable[None]]) -> Reply:
         stream = await self.client.chat.completions.create(
-            model=self.model, messages=messages, tools=tools, temperature=0.2,
-            stream=True, stream_options={"include_usage": True},
+            model=self.model, messages=messages, temperature=0.2,
+            stream=True, stream_options={"include_usage": True}, **({"tools": tools} if tools else {}),
         )
         reply, open_calls = Reply(), {}
         async for chunk in stream:

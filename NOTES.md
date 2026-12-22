@@ -36,5 +36,5 @@ A second agent that had not seen the code being written attacked the running app
 
 ## Not yet verified
 
-- The full 40-request eval with a real model. A few chats were tried by hand with `gemini-3.5-flash-lite`; the tests use a scripted model.
+- A full eval run after the last two Genie fixes. Only the affected requests and a few others were retried; see the README.
 - The deployed app, and Claude or Cursor connected to it.
