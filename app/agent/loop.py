@@ -17,6 +17,7 @@ from mcp.client.streamable_http import streamable_http_client
 from app import rules
 from app.db import session_scope
 from app.models import Cart, ChatState
+from app.services import cart as cart_service
 
 MAX_STEPS = 8  # model calls per user message
 KEEP_TURNS = 8  # user turns of history sent to the model
@@ -80,6 +81,12 @@ def _save(user_id: str, messages: list[dict], pending: dict | None) -> None:
     with session_scope() as db:
         state = db.get(ChatState, user_id)
         state.messages, state.pending = messages, pending
+
+
+def _remember_allergies(user_id: str, allergies: list[str]) -> None:
+    """Save allergies the user typed before the model runs, so no later step depends on it passing them on."""
+    with session_scope() as db:
+        cart_service.apply_constraints(cart_service.lock_cart(db, user_id), exclude_allergens=allergies)
 
 
 def reset(user_id: str) -> None:
@@ -233,6 +240,8 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
     history, pending = await asyncio.to_thread(_load, user_id)
     history.append({"role": "user", "content": message})
     said = _normalise(message)
+    if allergies := rules.stated_allergies(message):
+        await asyncio.to_thread(_remember_allergies, user_id, allergies)
 
     async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=30) as http:
         async with Client(streamable_http_client(mcp_url, http_client=http)) as mcp:

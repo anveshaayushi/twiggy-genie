@@ -17,24 +17,33 @@ KNOWN_ALLERGENS = {"dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree
 # Read in this order, and matched words are removed, so "peanut butter" is not also read as dairy.
 # When unsure, block more.
 _ALLERGEN_WORDS = [
-    (r"\bpeanut ?butters?\b|\bground ?nuts?\b|\bpea ?nut\w*|\bmoong ?phali\b|\bmungfali\b|मूंगफली", ["peanut"]),
-    (r"\btree ?nuts?\b|\bcashew\w*(?: ?nuts?\b)?|\bkaju\b|\balmond\w*|\bbadam\b|\bwal ?nut\w*|\bpista\w*"
-     r"|\bhazel ?nut\w*|\bpecans?\b|\bmacadamias?\b|\bpine ?nuts?\b|काजू|बादाम", ["tree_nut"]),
-    (r"\bshell ?fish\w*|\bprawns?\b|\bshrimps?\b|\bcrabs?\b|\blobsters?\b|\bcrustaceans?\b|\bjhinga\b", ["shellfish"]),
+    (r"\bpeanut ?butters?\b|\bground ?nuts?\b|\bpea ?nut\w*|\bm(?:oo|u)(?:ng?|m) ?(?:ph|f)all?[iy]\b"
+     r"|\bsing ?dana\b|मू[ंँ]गफली", ["peanut"]),
+    (r"\btree ?nuts?\b|\bcashew\w*(?: ?nuts?\b)?|\bkaa?ju\b|\balmond\w*|\bbaa?daa?m\b|\bakh?roo?t\b|\bwal ?nut\w*|\bpista\w*"
+     r"|\bhazel ?nut\w*|\bpecans?\b|\bmacadamias?\b|\bpine ?nuts?\b|काजू|बादाम|अखरोट|पिस्ता", ["tree_nut"]),
+    (r"\bshell ?fish\w*|\bprawns?\b|\bshrimps?\b|\bcrabs?\b|\blobsters?\b|\bcrustaceans?\b"
+     r"|\bjh(?:i|ee)n?ga\b|\bkekda\b|झींगा|केकड़ा", ["shellfish"]),
     (r"\bsea ?foods?\b", ["shellfish", "fish"]),
-    (r"\bdairy\w*|\blactose\w*|\bbutter ?milk\b|\bmilk\w*|\bpaneer\b|\bcheese\b|\bbutter\b|\bghee\b|\bcurd\b"
-     r"|\byogh?urt\b|\bdahi\b|\bcream\b|\bcasein\b|\bwhey\b|\bmalai\b|\bkhoa\b|\bmawa\b|दूध|पनीर|घी", ["dairy"]),
-    (r"\bgluten\w*|\bwheat\w*|\bmaida\b|\bbarley\b|\brye\b|\batta\b|\bsuji\b|\bsooji\b|\bsemolina\b"
-     r"|\brava\b|\bco?eliacs?\b|गेहूं", ["gluten"]),
-    (r"\beggs?\b|\banda\b|अंडा|अंडे", ["egg"]),
+    (r"\bdairy\w*|\blactose\w*|\bbutter ?milk\b|\bmilk\w*|\bdoo?dh\b|\bdudh\b|\bpan(?:ee|i)r\b|\bcheese\b|\bbutter\b"
+     r"|\bghee\b|\bghi\b|\bcurds?\b|\bmakk?h?an\b|\bchh?aa?s\b|\blassi\b|\braita\b"
+     r"|\byogh?urt\b|\bdahi\b|\bcream\b|\bcasein\b|\bwhey\b|\bmalai\b|\bkho[iy]?a\b|\bmawa\b"
+     r"|दूध|पनीर|घी|दही|मक्खन|खोया|मलाई|छाछ", ["dairy"]),
+    (r"\bgluten\w*|\bwheat\w*|\bmaida\b|\bbarley\b|\brye\b|\ba(?:tt|at|att)a\b|\bge(?:h|nh)(?:u|oo)n?\b|\bsuji\b|\bsooji\b|\bsemolina\b"
+     r"|\bra[vw]a\b|\bco?eliacs?\b|गेहू[ंँ]?|मैदा|आटा|सूजी", ["gluten"]),
+    (r"\beggs?\b|\band(?:a|e|aa)\b|अंडा|अंडे", ["egg"]),
     (r"\bsoy ?a? ?beans?\b|\bsoya?\b|\btofu\b|सोया", ["soy"]),
     (r"\bnuts?\b", ["peanut", "tree_nut"]),
+    # Not tracked by the menu data. Translated so the dish-name check can still find them.
+    (r"\bmach?hh?li\b|मछली", ["fish"]),
+    (r"\btil\b|तिल", ["sesame"]),
 ]
 # Words that carry no food meaning in "I am allergic to ...". Whatever else is left is kept as an allergen.
 _FILLER = set("""a allergen allergens allergic allergies allergy am an and any anything are at avoid bad be can cannot
     cant contain containing contains do dont eat eating food foods for free from get had has have i in intolerance
     intolerant is it items kind kindly me mild my na nil no none not nothing of oil on or please products reaction
-    sauce seed seeds sensitive sensitivity severe severely strictly the to too type very with without based""".split())
+    sauce seed seeds sensitive sensitivity severe severely strictly the to too type very with without based
+    aur bagair bhi bina hai hain ho hoon hu hun ka ke ki ko koi kuch mat mera meri mujhe nahi nahin na se wala
+    और का की के को मुझे से है हूं हूँ नहीं बिना एलर्जी""".split())
 
 
 # Higher number = stricter. A request can move a user up this ladder, never down.
@@ -73,6 +82,89 @@ def normalize_allergens(values: list[str] | None) -> list[str]:
             word = said[:-1] if len(said) > 3 and said.endswith("s") else said
             if len(word) > 2 and not {said, word} & _FILLER and not word.isdigit():
                 found.add(word)
+    return sorted(found)
+
+
+_ALLERGY = r"(?:allerg(?:y|ic|ies)|intoleran(?:t|ce)|एलर्जी)"
+_AFTER_ALLERGY = re.compile(rf"{_ALLERGY}(?:\s+(?:to|from|of|is|are)\s+|\s*:\s*)", re.I)
+_BEFORE_ALLERGY = re.compile(rf"\s+(?:(?:se|से)\s+)?(?:(?:bahut|bohot|severe|बहुत)\s+)?{_ALLERGY}", re.I)
+_FREE = re.compile(r"[\s-]+free\b", re.I)
+_WITHOUT = re.compile(r"\b(?:no|without|avoid|bina|(?:can't|cant|cannot) (?:eat|have))\s+", re.I)
+_JOIN = re.compile(r"\s*(?:,|/|&|\band\b|\bor\b|\baur\b|\bya\b|और)\s*", re.I)
+# Negation right before: "not allergic", "I don't have a ...". "not too spicy and ..." does not count.
+_NEGATED = re.compile(
+    r"\b(?:not|never|no longer|no|don'?t|do not|doesn'?t|haven'?t|isn'?t|aren'?t|used to)\s+"
+    r"(?:(?:have|had|be|been|got|any|a|an|the|really|very|actually|think|i'm|am|at all)\s+)*$", re.I)
+# Hinglish negates afterwards: "doodh se allergy nahi hai".
+_NEGATED_AFTER = re.compile(r"^\s*(?:nahi|nahin|nhi|nai|नहीं)(?:\s+(?:hai|h|है))?\s*(?:,|$)", re.I)
+# A question or a wish for this meal, not a standing allergy: "is paneer free?", "no milk today".
+_PASSING = re.compile(r"^\s*(?:is|are|there|kya|क्या)\b|\b(?:today|tonight|right now|this time|aaj|abhi|filter)\b", re.I)
+_REQUEST = re.compile(r"\s*(?:can|could|would|will) (?:you|u|i|we)\b", re.I)
+_NO_PROBLEM = re.compile(r"(?:\w+\s+)?(?:problem|issue|restriction)", re.I)  # "I have no dairy problem"
+# "no paneer" is a wish about today's dish, not an allergy to all dairy.
+_INGREDIENT = re.compile(r"paneer|cheese|butter|ghee|cream|curd|dahi|malai|atta|maida|rava", re.I)
+# The menu data has no label for these, but someone who says "allergic" still means it.
+_NAMED_UNTRACKED = frozenset({"fish", "sesame"})
+
+
+def _known(words: list[str], extra: frozenset = frozenset()) -> list[str]:
+    """Labels, if every word is an allergen or filler. ["nut"] counts; ["paneer", "biryani"] does not."""
+    found = normalize_allergens([" ".join(words)])
+    return found if found and set(unlisted(found)) <= extra else []
+
+
+def _allergen_list(text: str, *, backwards: bool = False, extra: frozenset = frozenset()) -> set[str]:
+    """Read "peanuts, soy and egg" from the start of the text (or its end), stopping at the first other thing."""
+    found: set[str] = set()
+    items = _JOIN.split(text)
+    for item in reversed(items) if backwards else items:
+        words = item.split()
+        sizes = range(min(3, len(words)), 0, -1)
+        labels = next((k for n in sizes if (k := _known(words[-n:] if backwards else words[:n], extra))), [])
+        if not labels:
+            break
+        found.update(labels)
+        if len(words) > 3:
+            break
+    return found
+
+
+def _negated_before(text: str) -> bool:
+    """Is the allergen list at the end of the text negated? "I don't have a dairy" -> yes."""
+    words = text.split()
+    while words and (words[-1].lower() in ("and", "or") or _known(words[-1:], _NAMED_UNTRACKED)):
+        words.pop()
+    return bool(_NEGATED.search(" ".join(words) + " "))
+
+
+def stated_allergies(message: str) -> list[str]:
+    """Allergies written plainly in a message. A backstop for when the model drops them, like stated_limits.
+
+    A saved allergy cannot be removed, so this only fires on clear wording. The model reads the rest.
+    """
+    found: set[str] = set()
+    for clause in re.split(r"(?<=\?)|[.;!\n।]+|\bbut\b", message.replace("\u2019", "'")):
+        for match in _AFTER_ALLERGY.finditer(clause):
+            rest = clause[match.end():]
+            if not _NEGATED.search(clause[:match.start()]) and not re.match(r"\s*(?:not|nahi)\b", rest, re.I):
+                found |= _allergen_list(rest, extra=_NAMED_UNTRACKED)
+        for match in _BEFORE_ALLERGY.finditer(clause):
+            before = clause[:match.start()]
+            if not _negated_before(before) and not _NEGATED_AFTER.match(clause[match.end():]):
+                found |= _allergen_list(before, backwards=True, extra=_NAMED_UNTRACKED)
+        # A question asks about food; "can you ...?" asks for it, so that one still counts.
+        if _PASSING.search(clause) or (clause.endswith("?") and not _REQUEST.match(clause)):
+            continue
+        for match in _FREE.finditer(clause):
+            before = clause[:match.start()]
+            last = before.split()[-1:]
+            if last and _known(last) and not _INGREDIENT.match(last[0]) and not _negated_before(before):
+                found |= _allergen_list(before, backwards=True)
+        for match in _WITHOUT.finditer(clause):
+            rest = clause[match.end():]
+            first = " ".join(rest.split()[:2])
+            if not re.search(_ALLERGY, first, re.I) and not _INGREDIENT.match(first) and not _NO_PROBLEM.match(rest):
+                found |= _allergen_list(rest)
     return sorted(found)
 
 
