@@ -102,7 +102,7 @@ export function CartPage({ review }) {
 
 // ---------------------------------------------------------------- Orders
 
-const HEADINGS = {
+export const HEADINGS = {
   PLACED: (o) => `Order placed with ${o.restaurant_name}`,
   ACCEPTED: (o) => `${o.restaurant_name} accepted your order`,
   PREPARING: (o) => `${o.restaurant_name} is preparing your order`,
@@ -113,7 +113,7 @@ const HEADINGS = {
 const over = (order) => order.status === "DELIVERED" || order.status === "CANCELLED";
 
 /** Live status: the server pushes a message at every change. Reconnects if the connection drops. */
-function useLive(order) {
+export function useLive(order) {
   const { token, updateOrder } = useStore();
   const [lost, setLost] = useState(false);
   const id = order && !over(order) ? order.order_id : null;

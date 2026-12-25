@@ -125,3 +125,6 @@ dialog { max-width: 440px; width: calc(100% - 32px); padding: 24px; border: 0; b
   .usual { right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); } .genie { flex-direction: column; gap: 8px; } .genie > .avatar { width: 28px; height: 28px; } .you p { max-width: 88%; } .stages { grid-template-columns: 1fr; gap: 10px; } .stages li { grid-template-columns: 28px 1fr; align-items: center; } .actions .btn { flex: 1 1 100%; } .toast { bottom: 150px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+/* the order card in the chat, with its live stages */
+.notice > div:has(.stages) { flex: 1; min-width: 0; } .notice .stages { justify-self: stretch; margin-top: 6px; padding: 0; list-style: none; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CartCard, PreviewCard, SecondYes } from "./Order.jsx";
-import { DIETS, STATUS, SWEET_LIMITS, capital, filters, friendly, itemCount, rupees, shortId, tracked, without, words } from "./lib.js";
+import { DIETS, STAGES, STATUS, SWEET_LIMITS, capital, filters, friendly, itemCount, rupees, shortId, tracked, without, words } from "./lib.js";
+import { HEADINGS, useLive } from "./pages.jsx";
 import { useMenu, useStore } from "./store.js";
 import { canListen, listen, quiet } from "./voice.js";
 import { AllergenRow, CuisineArt, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
@@ -185,11 +186,7 @@ function Turn({ turn, index, turns, busy }) {
           {turn.refused && (
             <Notice kind="warn" title="Not placed." action={live && <button className="btn small" onClick={() => go("cart/review")}>Review order</button>}>{friendly(turn.refused)}</Notice>
           )}
-          {turn.order && (
-            <Notice kind="ok" title="Order placed." action={<a className="btn small" href={`#/orders/${turn.order.order_id}`}>Track order</a>}>
-              {turn.order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")} from {turn.order.restaurant_name}, {rupees(turn.order.total)}.
-            </Notice>
-          )}
+          {turn.order && <Placed order={turn.order} latest={!turns.slice(index + 1).some((t) => t.order)} />}
           {turn.error && (
             <Notice kind="error" title="Genie could not finish." action={live && <button className="btn small" onClick={() => chat.send(turn.you)}>Try again</button>}>{turn.error}</Notice>
           )}
@@ -197,6 +194,34 @@ function Turn({ turn, index, turns, busy }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** The order Genie placed, kept up to date in the conversation: the server pushes each change.
+    Only the newest order keeps a connection open, so a long chat does not hold many. */
+function Placed({ order, latest }) {
+  const { orders } = useStore();
+  const now = orders?.find((o) => o.order_id === order.order_id) ?? order;
+  const lost = useLive(latest ? now : null);
+  const at = STAGES.indexOf(now.status);
+  return (
+    <Notice kind={now.status === "CANCELLED" ? "warn" : "ok"}
+      title={now.status === "PLACED" ? "Order placed." : `${HEADINGS[now.status](now)}.`}
+      action={(
+        <>
+          {latest && now.status !== "CANCELLED" && (
+            <ol className="stages" aria-live="polite">
+              {STAGES.map((s, n) => (
+                <li key={s} className={n < at ? "past" : n === at ? "past now" : ""} aria-current={n === at ? "step" : undefined}><i />{STATUS[s]}</li>
+              ))}
+            </ol>
+          )}
+          {lost && <span className="fine">Live updates paused. Reconnecting… </span>}
+          <a className="btn small" href={`#/orders/${now.order_id}`}>Track order</a>
+        </>
+      )}>
+      {now.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")} from {now.restaurant_name}, {rupees(now.total)}.
+    </Notice>
   );
 }
 
