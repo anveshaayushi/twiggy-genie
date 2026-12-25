@@ -18,29 +18,29 @@ KNOWN_ALLERGENS = {"dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree
 # When unsure, block more.
 _ALLERGEN_WORDS = [
     (r"\bpeanut ?butters?\b|\bground ?nuts?\b|\bpea ?nut\w*|\bm(?:oo|u)(?:ng?|m) ?(?:ph|f)all?[iy]\b"
-     r"|\bsing ?dana\b|मू[ंँ]गफली", ["peanut"]),
-    (r"\btree ?nuts?\b|\bcashew\w*(?: ?nuts?\b)?|\bkaa?ju\b|\balmond\w*|\bbaa?daa?m\b|\bakh?roo?t\b|\bwal ?nut\w*|\bpista\w*"
-     r"|\bhazel ?nut\w*|\bpecans?\b|\bmacadamias?\b|\bpine ?nuts?\b|काजू|बादाम|अखरोट|पिस्ता", ["tree_nut"]),
+     r"|\bsing ?dana\b|मू[ंँ]गफली|पीनट", ["peanut"]),
+    (r"\btree ?nuts?\b|\bcashew\w*(?: ?nuts?\b)?|\bkaa?ju\b|\balmond\w*|\bbaa?daa?m\b|\bakh?roo?t\b|\bwal ?nut\w*"
+     r"|\bpista\w*|\bhazel ?nut\w*|\bpecans?\b|\bmacadamias?\b|\bpine ?nuts?\b|काजू|बादाम|अखरोट|पिस्ता", ["tree_nut"]),
     (r"\bshell ?fish\w*|\bprawns?\b|\bshrimps?\b|\bcrabs?\b|\blobsters?\b|\bcrustaceans?\b"
      r"|\bjh(?:i|ee)n?ga\b|\bkekda\b|झींगा|केकड़ा", ["shellfish"]),
     (r"\bsea ?foods?\b", ["shellfish", "fish"]),
     (r"\bdairy\w*|\blactose\w*|\bbutter ?milk\b|\bmilk\w*|\bdoo?dh\b|\bdudh\b|\bpan(?:ee|i)r\b|\bcheese\b|\bbutter\b"
      r"|\bghee\b|\bghi\b|\bcurds?\b|\bmakk?h?an\b|\bchh?aa?s\b|\blassi\b|\braita\b"
      r"|\byogh?urt\b|\bdahi\b|\bcream\b|\bcasein\b|\bwhey\b|\bmalai\b|\bkho[iy]?a\b|\bmawa\b"
-     r"|दूध|पनीर|घी|दही|मक्खन|खोया|मलाई|छाछ", ["dairy"]),
+     r"|दूध|पनीर|घी|दही|मक्खन|खोया|मलाई|छाछ|डेयरी|लैक्टोज", ["dairy"]),
     (r"\bgluten\w*|\bwheat\w*|\bmaida\b|\bbarley\b|\brye\b|\ba(?:tt|at|att)a\b|\bge(?:h|nh)(?:u|oo)n?\b|\bsuji\b|\bsooji\b|\bsemolina\b"
-     r"|\bra[vw]a\b|\bco?eliacs?\b|गेहू[ंँ]?|मैदा|आटा|सूजी", ["gluten"]),
+     r"|\bra[vw]a\b|\bco?eliacs?\b|गेहू[ंँ]?|मैदा|आटा|सूजी|ग्लूटेन", ["gluten"]),
     (r"\beggs?\b|\band(?:a|e|aa)\b|अंडा|अंडे", ["egg"]),
     (r"\bsoy ?a? ?beans?\b|\bsoya?\b|\btofu\b|सोया", ["soy"]),
-    (r"\bnuts?\b", ["peanut", "tree_nut"]),
+    (r"\bnuts?\b|नट्स", ["peanut", "tree_nut"]),
     # Not tracked by the menu data. Translated so the dish-name check can still find them.
     (r"\bmach?hh?li\b|मछली", ["fish"]),
     (r"\btil\b|तिल", ["sesame"]),
 ]
 # Words that carry no food meaning in "I am allergic to ...". Whatever else is left is kept as an allergen.
-_FILLER = set("""a allergen allergens allergic allergies allergy am an and any anything are at avoid bad be can cannot
-    cant contain containing contains do dont eat eating food foods for free from get had has have i in intolerance
-    intolerant is it items kind kindly me mild my na nil no none not nothing of oil on or please products reaction
+_FILLER = set("""a alergic alergy allergen allergens allergic allergies allergy am an and any anything are at avoid bad be can cannot
+    cant contain containing contains disease do dont eat eating food foods for free from get had has have i in intolerance
+    intolerant is it items kind kindly me mild my na nil no none not nothing of oil on or please products protein reaction
     sauce seed seeds sensitive sensitivity severe severely strictly the to too type very with without based
     aur bagair bhi bina hai hain ho hoon hu hun ka ke ki ko koi kuch mat mera meri mujhe nahi nahin na se wala
     और का की के को मुझे से है हूं हूँ नहीं बिना एलर्जी""".split())
@@ -85,11 +85,11 @@ def normalize_allergens(values: list[str] | None) -> list[str]:
     return sorted(found)
 
 
-_ALLERGY = r"(?:allerg(?:y|ic|ies)|intoleran(?:t|ce)|एलर्जी)"
+_ALLERGY = r"(?:al{1,2}[ea]rg(?:y|ic|ies)|intoler[ae]n(?:t|ce)|sensitivit(?:y|ies)|एलर्जी)"
 _AFTER_ALLERGY = re.compile(rf"{_ALLERGY}(?:\s+(?:to|from|of|is|are)\s+|\s*:\s*)", re.I)
-_BEFORE_ALLERGY = re.compile(rf"\s+(?:(?:se|से)\s+)?(?:(?:bahut|bohot|severe|बहुत)\s+)?{_ALLERGY}", re.I)
+_BEFORE_ALLERGY = re.compile(rf"[\s-]+(?:(?:se|से)\s+)?(?:(?:bahut|bohot|severe|बहुत)\s+)?{_ALLERGY}", re.I)
 _FREE = re.compile(r"[\s-]+free\b", re.I)
-_WITHOUT = re.compile(r"\b(?:no|without|avoid|bina|(?:can't|cant|cannot) (?:eat|have))\s+", re.I)
+_WITHOUT = re.compile(r"\b(?:no|zero|without|avoid|bina|(?:can't|cant|cannot) (?:eat|have))\s+", re.I)
 _JOIN = re.compile(r"\s*(?:,|/|&|\band\b|\bor\b|\baur\b|\bya\b|और)\s*", re.I)
 # Negation right before: "not allergic", "I don't have a ...". "not too spicy and ..." does not count.
 _NEGATED = re.compile(
@@ -104,7 +104,48 @@ _NO_PROBLEM = re.compile(r"(?:\w+\s+)?(?:problem|issue|restriction)", re.I)  # "
 # "no paneer" is a wish about today's dish, not an allergy to all dairy.
 _INGREDIENT = re.compile(r"paneer|cheese|butter|ghee|cream|curd|dahi|malai|atta|maida|rava", re.I)
 # The menu data has no label for these, but someone who says "allergic" still means it.
-_NAMED_UNTRACKED = frozenset({"fish", "sesame"})
+_NAMED_UNTRACKED = frozenset({"fish", "sesame", "mustard", "mushroom", "coconut", "onion", "garlic"})
+
+# A complaint about a food counts like the word "allergy": "milk makes me sick", "I can't digest lactose".
+_BODY = r"(?:stomach|tummy|gut|skin|face|throat|lips?|tongue|eyes?)"
+_ILL = (r"(?:sick|ill|unwell|nauseous|bloated|itchy|gassy|hives|cramps|(?:an? )?rash(?:es)?|(?:an )?upset stomach"
+        r"|(?:a )?stomach ?ache|loose motions?|diarrh\w+|vomit\w*|throw up|break out|swell(?: up)?)")
+_REACTS_TO = re.compile(  # the food comes after
+    r"\b(?:can'?t|cannot|can not|unable to|not able to)\s+(?:handle|digest|tolerate|stomach|drink|consume|take)\s+"
+    r"|\b(?:react(?:s|ed|ion)?(?:\s+(?:very|really))?(?:\s+(?:badly|strongly))?|sensitive|sensitivity)\s+(?:to|towards)\s+"
+    rf"|\b(?:{_ILL}|swells|itches)\s+(?:if|when|after|from)\s+(?:i\s+(?:eat|have|drink|take)\s+)?"
+    r"|\b(?:stay|keep)\s+(?:me\s+)?away\s+from\s+"
+    r"|\b(?:i'?m|i am)\s+(?:completely\s+|totally\s+|now\s+)?off\s+"
+    r"|\b(?:epi[ -]?pen|anaphyla(?:xis|ctic))\s+(?:for|from|to)\s+", re.I)
+_UPSETS_ME = re.compile(  # the food comes first
+    rf"\s+(?:really\s+|always\s+)?(?:makes?|gives?|made|gave)\s+(?:me\s+(?:really\s+|very\s+|so\s+|quite\s+)?{_ILL}"
+    rf"|my\s+{_BODY}\s+(?:swell|itch|burn|hurt|break out)\w*)"
+    rf"|\s+(?:really\s+|always\s+)?(?:upsets?|hurts?|irritates?|bothers?)\s+(?:me\b|my\s+{_BODY})"
+    r"|\s+(?:doesn'?t|does not|don'?t|do not)\s+(?:suit|agree with)\s+(?:me\b|my\b)"
+    r"|\s+(?:is|are)\s+(?:a\s+)?(?:big\s+)?(?:problem|issue|no[- ]go)\s+for\s+me\b"
+    r"|\s+(?:se\s+)?(?:problem|dikkat|reaction)\s+(?:hai|hota|hoti)\b"
+    r"|\s+(?:mujhe\s+)?(?:hazam|pachta|pachti|digest|suit)\s+(?:bilkul\s+)?(?:nahi|nahin|nhi)\b"
+    r"|\s+(?:nahi|nahin|nhi)\s+(?:pachta|pachti|hazam|suit|kha\s+sak\w+|pee?\s+sak\w+)"
+    r"|\s+(?:can|could|will|would|might)\s+(?:literally\s+|actually\s+)?kill\s+me\b"
+    r"|\s+(?:is|are)\s+(?:completely\s+|totally\s+)?off[- ]limits\b"
+    r"|\s+(?:peene\s+|khane\s+)?se\s+(?:mujhe\s+)?(?:gas|ulti|khujli|rash(?:es)?|pet\s+kharab|pet\s+me(?:in)?\s+dard)\b"
+    r"|\s+(?:हज़म|हजम|पचता|पचती)\s+नहीं|\s+नहीं\s+(?:पचता|पचती|खा\s+सक\w+)", re.I)
+# A standing choice. Like "no ...", these leave a single ingredient ("skip the cheese") as a wish about one dish.
+_DOES_WITHOUT = re.compile(
+    r"\bi\s+(?:do not|don'?t|never)\s+(?:do|eat|consume|drink)\s+|\bnothing\s+(?:with|containing|that has)\s+"
+    r"|\b(?:leave out|skip|exclude)\s+(?:the\s+|all\s+|any\s+|anything\s+(?:with|containing)\s+)?", re.I)
+_DO_NOT_ADD = re.compile(r"\s+(?:mat|nahi|nahin)\s+(?:daalna|dalna|daalo|dalo|daaliye|daliye)\b"
+                         r"|\s+(?:nahi|nahin|nhi)\s+(?:khaa?t[ai]|peet[ai])\b", re.I)
+_ASKS = re.compile(r"\s*(?:is|are|does|do|did|will|would|can i|could i|what|which|kya)\b.*\?\s*$", re.I | re.S)
+_COELIAC = re.compile(r"\bco?eliac\b", re.I)
+_VEGAN = re.compile(
+    r"\b(?:i am|i'm|im|we are|we're|main|mai|mein|hum)\s+(?:a\s+|also\s+|strictly\s+|strict\s+|pure\s+)?vegan\b"
+    r"|\bvegan\s+(?:only|food|meals?|lunch|dinner|breakfast|khana|options?|please|pls)\b"
+    r"|\b(?:something|anything|only)\s+vegan\b", re.I)
+# "no peanut chikki" or "no egg fried rice" turns down a dish; it does not report an allergy.
+_A_DISH = re.compile(
+    r"(?:(?!(?:and|or|aur|ya|in|on|with|ke|ka|ki|wala|wali|se)\b)\w+[ -]){1,2}?(?:chikki|biryani|rice|rolls?|curry|masala|noodles|salad|tikka"
+    r"|thali|custard|paratha|toast|shake|dosa|manchurian|bhaji|puri|chaat|fry)\b", re.I)
 
 
 def _known(words: list[str], extra: frozenset = frozenset()) -> list[str]:
@@ -152,6 +193,16 @@ def stated_allergies(message: str) -> list[str]:
             before = clause[:match.start()]
             if not _negated_before(before) and not _NEGATED_AFTER.match(clause[match.end():]):
                 found |= _allergen_list(before, backwards=True, extra=_NAMED_UNTRACKED)
+        if not _ASKS.match(clause):  # "does milk make you sick?" is not a report
+            for match in _REACTS_TO.finditer(clause):
+                if not _NEGATED.search(clause[:match.start()]):
+                    found |= _allergen_list(clause[match.end():], extra=_NAMED_UNTRACKED)
+            for match in _UPSETS_ME.finditer(clause):
+                before = clause[:match.start()]
+                if not _negated_before(before) and not _NEGATED_AFTER.match(clause[match.end():]):
+                    found |= _allergen_list(before, backwards=True, extra=_NAMED_UNTRACKED)
+            if (match := _COELIAC.search(clause)) and not _NEGATED.search(clause[:match.start()]):
+                found.add("gluten")
         # A question asks about food; "can you ...?" asks for it, so that one still counts.
         if _PASSING.search(clause) or (clause.endswith("?") and not _REQUEST.match(clause)):
             continue
@@ -160,12 +211,38 @@ def stated_allergies(message: str) -> list[str]:
             last = before.split()[-1:]
             if last and _known(last) and not _INGREDIENT.match(last[0]) and not _negated_before(before):
                 found |= _allergen_list(before, backwards=True)
-        for match in _WITHOUT.finditer(clause):
+        for match in (*_WITHOUT.finditer(clause), *_DOES_WITHOUT.finditer(clause)):
             rest = clause[match.end():]
             first = " ".join(rest.split()[:2])
-            if not re.search(_ALLERGY, first, re.I) and not _INGREDIENT.match(first) and not _NO_PROBLEM.match(rest):
+            if not (re.search(_ALLERGY, first, re.I) or _INGREDIENT.match(first) or _NO_PROBLEM.match(rest)
+                    or _A_DISH.match(rest) or _NEGATED.search(clause[:match.start()])):
                 found |= _allergen_list(rest)
+        for match in _DO_NOT_ADD.finditer(clause):
+            before = clause[:match.start()]
+            last = before.split()[-1:]
+            if last and not _INGREDIENT.match(last[0]):
+                found |= _allergen_list(before, backwards=True)
+        if (match := _VEGAN.search(clause)) and not _NEGATED.search(clause[:match.start()]):
+            found |= {"dairy", "egg"}  # the menu has no vegan label, so both are left out
     return sorted(found)
+
+
+_MENTIONS = {
+    "dairy": r"\b(?:dairy|lactose|milk|doodh|dudh)\b|दूध",
+    "peanut": r"\b(?:pea ?nuts?|ground ?nuts?|moong ?fali|nuts?)\b|मू[ंँ]गफली",
+    "tree_nut": r"\b(?:tree ?nuts?|cashews?|almonds?|walnuts?|pistachios?|kaju|badam|nuts?)\b|काजू|बादाम",
+    "gluten": r"\b(?:gluten|wheat|gehu)\b|गेहू[ंँ]",
+    "egg": r"\b(?:eggs?|anda|ande)\b|अंडा|अंडे",
+    "soy": r"\bsoya?\b|सोया",
+    "shellfish": r"\b(?:shell ?fish|prawns?|shrimps?|crabs?)\b|झींगा",
+}
+_ASKED_FOR = re.compile(r"\b(?:with|extra|add|love|like|want|more)\s+(?:some\s+|a\s+|the\s+)?$", re.I)
+
+
+def mentioned_allergens(text: str) -> set[str]:
+    """Allergens named in a message, leaving out ones the user is plainly asking to eat ("extra egg")."""
+    return {label for label, pattern in _MENTIONS.items()
+            if any(not _ASKED_FOR.search(text[:m.start()]) for m in re.finditer(pattern, text, re.I))}
 
 
 def unlisted(allergens: list[str]) -> list[str]:
@@ -312,7 +389,7 @@ def drops_time_cap(message: str) -> bool:
     return bool(_NO_TIME_CAP.search(message))
 
 
-_DIET_WORD = r"(jain|egg(?:e|i)tarian|shakahari|(?:pure |strict(?:ly)? )?veg(?:etarian|gie)?)"
+_DIET_WORD = r"(jain|egg(?:e|i)tarian|shakahari|vegan|(?:pure |strict(?:ly)? )?veg(?:etarian|gie)?)"
 _I_AM = re.compile(rf"\b(?:i am|i'm|im|we are|we're|main|mai|mein|hum)\s+(?:a |an |all |also |strictly |strict |pure )*"
                    rf"{_DIET_WORD}\b", re.I)
 _DIET_FOOD = re.compile(rf"(?<!not )(?<!no )\b{_DIET_WORD}\s+(?:only|food|meals?|lunch|dinner|breakfast|khana)\b"

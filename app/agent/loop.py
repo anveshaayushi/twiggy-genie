@@ -18,7 +18,7 @@ from app import rules
 from app.agent import consent, limits
 from app.agent.named import dish_names, named_dishes, other_place, unknown_place
 from app.db import session_scope
-from app.models import Cart, ChatState
+from app.models import Cart, ChatState, Dish
 from app.services import cart as cart_service
 from app.services import catalog
 from app.services import users
@@ -238,6 +238,26 @@ def _swap_note(token: str, message: str, preview: dict) -> str:
     return " ".join(notes)
 
 
+def _heads_up(history: list[dict], preview: dict) -> str:
+    """A warning when the chat named an allergen, nothing was saved for it, and the order contains it.
+
+    Allergies are read by the model and by rules.stated_allergies, and either can miss an unusual wording. This
+    does not depend on the wording. It blocks nothing: the user reads it before saying yes.
+    """
+    said = " . ".join(m["content"] for m in history if m["role"] == "user").lower()
+    for name in sorted(dish_names(), key=len, reverse=True):  # "egg biryani" asks for a dish, not about eggs
+        said = said.replace(name.lower(), " ")
+    mentioned = rules.mentioned_allergens(said) - set(preview["cart"]["allergens_excluded"])
+    if not mentioned:
+        return ""
+    found = []
+    with session_scope() as db:
+        for item in preview["cart"]["items"]:
+            if hits := sorted(mentioned & set(db.get(Dish, item["dish_id"]).allergens)):
+                found.append(f"{item['name']} contains {', '.join(h.replace('_', ' ') for h in hits)}")
+    return f"Check before you say yes: {'; '.join(found)}. If you can't eat that, tell me." if found else ""
+
+
 def _dead_end(token: str, message: str) -> str:
     """What to say when the model produced nothing: what the menus show, never a shrug."""
     if PART_PORTION.search(message):
@@ -337,7 +357,7 @@ async def _set_quantity(mcp: Client, dish_id: str, count: int, history: list[dic
         ok, data, _ = await _call(mcp, "preview_order", {}, emit)
     if ok:
         await emit({"type": "preview", "preview": data})
-        await _say(history, _question(data), emit)
+        await _say(history, _question(data, await asyncio.to_thread(_heads_up, history, data)), emit)
         return {"confirmation_id": data["confirmation_id"], "preview": data}
     if data.get("error") == "over_max_total":
         why = f"{count} would cost more than the limit you gave. To go higher, give me a new one, like 'under 900'."
@@ -402,7 +422,7 @@ async def _place(mcp: Client, pending: dict, history: list[dict], emit: Emit) ->
     return None
 
 
-def _question(preview: dict) -> str:
+def _question(preview: dict, heads_up: str = "") -> str:
     """The confirmation question. Written by code from the server's numbers, never by the model."""
     cart = preview["cart"]
     items = ", ".join(f"{i['quantity']} x {i['name']}" for i in cart["items"])
@@ -411,6 +431,8 @@ def _question(preview: dict) -> str:
     text += _within_budget(preview)
     if preview["extra_confirmation_reasons"]:
         text += " Please note: " + " ".join(preview["extra_confirmation_reasons"])
+    if heads_up:
+        text += " " + heads_up
     return text + " Reply yes to place this order, or no to keep editing."
 
 
@@ -423,7 +445,8 @@ async def _ask_again(pending: dict, history: list[dict], emit: Emit) -> dict:
                             "editing.", emit)
     else:
         await emit({"type": "preview", "preview": pending["preview"]})
-        await _say(history, "Just to be sure. " + _question(pending["preview"]), emit)
+        heads_up = await asyncio.to_thread(_heads_up, history, pending["preview"])
+        await _say(history, "Just to be sure. " + _question(pending["preview"], heads_up), emit)
     return pending
 
 
@@ -527,7 +550,8 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
                 await _retract(history, emit)
             await emit({"type": "preview", "preview": preview})
             swapped = await asyncio.to_thread(_swap_note, token, history[_last_user(history)]["content"], preview)
-            await _say(history, f"{swapped} {_question(preview)}".strip(), emit)
+            heads_up = await asyncio.to_thread(_heads_up, history, preview)
+            await _say(history, f"{swapped} {_question(preview, heads_up)}".strip(), emit)
             return pending
 
     # Out of steps. One last call without tools, so the user hears what was found instead of a dead end.
