@@ -15,6 +15,7 @@ from mcp.client import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app import rules
+from app.agent import limits
 from app.db import session_scope
 from app.models import Cart, ChatState
 from app.services import cart as cart_service
@@ -255,6 +256,9 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                 pending = None  # only the reply directly after a preview can confirm it
                 if model is None:
                     await emit({"type": "error", "message": "Genie's model is not configured on this server."})
+                elif refusal := limits.refuse_chat(user_id):
+                    history.pop()  # the model never saw it
+                    await emit({"type": "error", "message": refusal})
                 else:
                     pending = await _think(mcp, model, history, emit, usage, rules.stated_limits(message))
 

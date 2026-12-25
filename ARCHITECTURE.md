@@ -57,7 +57,7 @@ Each request opens its database session inside the function that uses it, and re
 
 ## Known limits
 
-- One process: the chat lock and the eval-token rate limit are in memory.
+- One process: the chat lock, the chat limits and the eval-token rate limit are in memory, so a restart resets the counts.
 - Tables are created on start; there are no migrations.
 - ETA uses straight-line distance.
 - A price limit worded unusually ("keep it cheap, three hundred tops") depends on the model passing it on. The message reader skips anything ambiguous, because a wrong limit would block a good order.

@@ -12,5 +12,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:-gemini-3.8-flash}
       LLM_INPUT_USD_PER_M: ${LLM_INPUT_USD_PER_M:-0.75}  # list price, for eval cost
       LLM_OUTPUT_USD_PER_M: ${LLM_OUTPUT_USD_PER_M:-3.75}
+      CHAT_PER_USER_PER_HOUR: ${CHAT_PER_USER_PER_HOUR:-40}
+      CHAT_PER_DAY: ${CHAT_PER_DAY:-500}
     ports: ["8000:8000"]
     depends_on: { db: { condition: service_healthy } }

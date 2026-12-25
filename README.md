@@ -71,8 +71,9 @@ pytest
 
 1. Create a Postgres database on Neon and copy its connection string.
 2. On Render, create a **Web Service** from this repo with the Docker runtime.
-3. Set `DATABASE_URL`, `LLM_API_KEY`, `LLM_MODEL=gemini-3.8-flash`, and health check path `/healthz`.
-4. Run one instance: the per-user chat lock and token rate limit live in memory.
+3. Set `DATABASE_URL`, `LLM_API_KEY`, `LLM_MODEL=gemini-3.5-flash-lite` (the model the evals ran on), and health check path `/healthz`.
+4. Run one instance: the per-user chat lock, chat limits and token rate limit live in memory.
+   `CHAT_PER_USER_PER_HOUR` (40) and `CHAT_PER_DAY` (500) cap the messages that reach the model.
 5. Free services sleep after 15 minutes idle and take about a minute to wake. Ping `/healthz` every 10 minutes from a cron service, or use a paid instance.
 
 ## Evals

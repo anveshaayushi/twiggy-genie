@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_input_usd_per_m: float = 0.0
     llm_output_usd_per_m: float = 0.0
+    chat_per_user_per_hour: int = 40  # caps on messages that reach the model
+    chat_per_day: int = 500  # all accounts together
     mcp_url: str = ""  # where Genie finds the MCP server; default is this same process
 
     @field_validator("database_url")
