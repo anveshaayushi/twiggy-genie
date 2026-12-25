@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { events } from "./api.js";
+import { quiet, speak } from "./voice.js";
 
 // One turn = the user's message and everything Genie did about it.
 const newTurn = (you) => ({ you, steps: [], text: "", preview: null, order: null, second: null, refused: null, error: null, done: false });
@@ -54,6 +55,15 @@ export function useChat({ token, rev, onCart, onOrder, onSettled, onExpired }) {
   const [turns, setTurns] = useState(() => restore(token));
   const [busy, setBusy] = useState(false);
   const working = useRef(false); // state is too slow to stop a double click
+  // Replies are read aloud from the first spoken message until the next typed one. Buttons leave it as it is.
+  const [aloud, setAloudState] = useState(false);
+  const reading = useRef(false);
+  const setAloud = (on) => {
+    reading.current = on;
+    setAloudState(on);
+    if (!on) quiet();
+  };
+  useEffect(() => quiet, []); // signing out stops the voice
 
   // The server remembers the conversation but cannot list it, so this tab keeps its own copy for a reload.
   useEffect(() => {
@@ -64,10 +74,13 @@ export function useChat({ token, rev, onCart, onOrder, onSettled, onExpired }) {
 
   const last = (change) => setTurns((list) => [...list.slice(0, -1), change(list.at(-1))]);
 
-  async function send(message) {
+  async function send(message, { voice } = {}) {
     const text = message.trim();
     if (!text || working.current) return;
     working.current = true;
+    if (voice !== undefined) setAloud(voice);
+    quiet();
+    let said = ""; // every word of this reply, including the order question the preview card shows
     setBusy(true);
     setTurns((list) => [...list, newTurn(text)]);
     try {
@@ -77,6 +90,9 @@ export function useChat({ token, rev, onCart, onOrder, onSettled, onExpired }) {
         onEvent(event) {
           if (event.type === "tool_result" && event.name === "add_to_cart" && event.ok) onCart(event.result);
           if (event.type === "order") onOrder(event.order);
+          if (event.type === "token") said += event.text;
+          if (event.type === "retract") said = "";
+          if (event.type === "error") said += ` ${event.message}`;
           const now = rev.current; // read now: React may run the update later
           last((turn) => reduce(turn, event, now));
         },
@@ -88,9 +104,15 @@ export function useChat({ token, rev, onCart, onOrder, onSettled, onExpired }) {
       last((turn) => ({ ...turn, done: true }));
       working.current = false;
       setBusy(false);
+      if (reading.current) speak(said);
       onSettled();
     }
   }
 
-  return { turns, busy, send, clear: () => setTurns([]) };
+  function clear() {
+    setAloud(false);
+    setTurns([]);
+  }
+
+  return { turns, busy, send, clear, aloud, mute: () => setAloud(false) };
 }

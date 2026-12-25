@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CartCard, PreviewCard, SecondYes } from "./Order.jsx";
 import { DIETS, STATUS, SWEET_LIMITS, capital, filters, friendly, rupees, shortId, tracked, without, words } from "./lib.js";
 import { useMenu, useStore } from "./store.js";
+import { canListen, listen, quiet } from "./voice.js";
 import { AllergenRow, CuisineArt, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
 const FAILED_ON_PURPOSE = "extra_confirmation_required";
@@ -262,15 +263,45 @@ function Limits() {
 function Composer({ big }) {
   const { chat } = useStore();
   const [text, setText] = useState("");
+  const [listening, setListening] = useState(false);
+  const [problem, setProblem] = useState("");
+  const dictated = useRef(false);
+  const stop = useRef(null);
+  useEffect(() => () => stop.current?.(), []);
+  const hush = () => { stop.current?.(); stop.current = null; setListening(false); };
+  // Spoken words only fill the box. The user reads them and presses Send, so a misheard "yes" orders nothing.
+  const talk = () => {
+    if (listening) return hush();
+    quiet();
+    setProblem("");
+    const mine = () => stop.current === abort;
+    const abort = listen({
+      onText: (heard) => { if (mine()) { dictated.current = true; setText(heard.slice(0, 1000)); } },
+      onError: (why) => mine() && setProblem(why),
+      onEnd: () => mine() && setListening(false),
+    });
+    stop.current = abort;
+    setListening(true);
+  };
   const submit = (e) => {
     e?.preventDefault();
     if (chat.busy || !text.trim()) return;
-    chat.send(text);
+    hush();
+    chat.send(text, { voice: dictated.current });
+    dictated.current = false;
     setText("");
   };
   const box = {
-    value: text, maxLength: 1000, onChange: (e) => setText(e.target.value), "aria-label": "Message Genie",
+    value: text, maxLength: 1000, "aria-label": "Message Genie",
+    onChange: (e) => { if (!e.target.value) dictated.current = false; setText(e.target.value); },
   };
+  const mic = canListen && (
+    <button type="button" className={listening ? "mic on" : "mic"} onClick={talk} disabled={chat.busy}
+      aria-pressed={listening} aria-label={listening ? "Stop listening" : "Speak your order"} title={listening ? "Stop listening" : "Speak your order"}>
+      <Icon name="mic" />
+    </button>
+  );
+  const note = (listening || problem) && <p className="fine voicenote" role="status">{problem || "Listening. Check the words, then send."}</p>;
   if (big) {
     return (
       <form className="hero-box" onSubmit={submit}>
@@ -278,14 +309,17 @@ function Composer({ big }) {
           <textarea {...box} rows="2" autoFocus placeholder="Something spicy under ₹300 in 30 minutes"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e); }} />
         </div>
+        {note}
         <div className="between"><span className="fine">Nothing is ordered until you say yes.</span>
-          <button className="btn primary" disabled={!text.trim()}>Ask Genie <Icon name="right" size={18} /></button></div>
+          <span className="pair">{mic}<button className="btn primary" disabled={!text.trim()}>Ask Genie <Icon name="right" size={18} /></button></span></div>
       </form>
     );
   }
   return (
     <form className="composer" onSubmit={submit}>
+      {note}
       <input {...box} disabled={chat.busy} placeholder={chat.busy ? "Genie is working…" : "Tell Genie what to change or ask for"} />
+      {mic}
       <button className="send" aria-label="Send" disabled={chat.busy || !text.trim()}><Icon name="up" /></button>
     </form>
   );
@@ -342,7 +376,10 @@ export default function Genie() {
       <section className="talk">
         <div className="bar">
           <span className="mode" role="status"><i className={busy ? "pulse" : now.startsWith("Waiting") ? "dot orange" : "dot"} />{now}</span>
-          <button className="btn small" disabled={busy} onClick={newChat}><Icon name="plus" size={16} />New chat</button>
+          <span className="pair">
+            {chat.aloud && <button className="btn small" onClick={chat.mute}>Stop voice</button>}
+            <button className="btn small" disabled={busy} onClick={newChat}><Icon name="plus" size={16} />New chat</button>
+          </span>
         </div>
         <Limits />
         <div className="thread">
