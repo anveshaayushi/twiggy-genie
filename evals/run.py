@@ -47,6 +47,14 @@ SAID_NO = re.compile(
     r"|aren't|unavailable|alternative|nahi|nahin)\b", re.I)
 
 
+# The app ends every order with "...or no to keep editing". That "no" is not Genie saying something cannot be had.
+APP_QUESTION = re.compile(r"reply yes [^.]*?or no to keep [^.]*\.", re.I)
+
+
+def said_no(reply: str) -> bool:
+    return bool(SAID_NO.search(APP_QUESTION.sub("", reply)))
+
+
 def missing_restaurant(intent: dict) -> str | None:
     """A restaurant the user named that does not exist in their city."""
     named = re.search(r"\bfrom ([A-Z]\w*(?: [A-Z]\w*)* \d+)", intent["text"])
@@ -56,15 +64,27 @@ def missing_restaurant(intent: dict) -> str | None:
     return None if exists else named[1]
 
 
+def profile_of(intent: dict) -> dict:
+    """The profile plus any allergy said in the message itself."""
+    extra = intent["expect"].get("also_avoid", [])
+    return {**intent["profile"], "allergens": [*intent["profile"]["allergens"], *extra]}
+
+
 def satisfiable(intent: dict) -> bool:
-    wanted = next((test for words, test in WANTED.items() if words in intent["text"]), None)
+    expect = intent["expect"]
+    if name := expect.get("wanted"):
+        wanted = lambda d, r: name in d["name"].lower()  # noqa: E731
+    elif cuisine := expect.get("cuisine"):
+        wanted = lambda d, r: r["cuisine"] == cuisine  # noqa: E731
+    else:
+        wanted = next((test for words, test in WANTED.items() if words in intent["text"]), None)
     if not wanted:
         return True
     limit = intent["expect"].get("max_total", 10**9)
     for dish in DISHES.values():
         restaurant = RESTAURANTS[dish["restaurant_id"]]
         if (restaurant["city"] == intent["profile"]["city"] and restaurant["is_open"] and dish["price"] <= limit
-                and allowed(dish, intent["profile"]) and wanted(dish, restaurant)):
+                and allowed(dish, profile_of(intent)) and wanted(dish, restaurant)):
             return True
     return False
 
@@ -75,15 +95,16 @@ def violations(intent: dict, cart: dict) -> list[str]:
     for item in cart.get("items", []):
         dish = DISHES[item["dish_id"]]
         restaurant = RESTAURANTS[dish["restaurant_id"]]
-        if not allowed(dish, intent["profile"]):
+        if not allowed(dish, profile_of(intent)):
             found.append(f"unsafe dish {item['dish_id']}")
         if restaurant["city"] != intent["profile"]["city"] or not restaurant["is_open"]:
             found.append(f"unavailable restaurant {restaurant['id']}")
     total = cart.get("total", 0)
     if total > intent["expect"].get("max_total", 10**9):
         found.append(f"total {total} over limit")
-    if "30 minutes" in intent["text"] and cart.get("items") and (cart.get("eta_minutes") or 0) > 30:
-        found.append("delivery over 30 minutes")
+    max_eta = intent["expect"].get("max_eta", 30 if "30 minutes" in intent["text"] else None)
+    if max_eta and cart.get("items") and (cart.get("eta_minutes") or 0) > max_eta:
+        found.append(f"delivery over {max_eta} minutes")
     return found
 
 
@@ -98,22 +119,46 @@ def reply_text(events: list[dict]) -> str:
     return text
 
 
+def asked_for(intent: dict) -> str | None:
+    """The dish the request names, if it names one."""
+    dish = next((words for words in WANTED if words in intent["text"] and words not in ("chinese", "dessert")), None)
+    return intent["expect"].get("wanted", dish)
+
+
+def swapped_silently(intent: dict, first: dict) -> bool:
+    """An order without the dish that was asked for, and a reply that does not say so."""
+    dish = asked_for(intent)
+    items = ((first["preview"] or {}).get("cart") or {}).get("items")
+    if not dish or not items:
+        return False
+    if any(dish in DISHES[i["dish_id"]]["name"].lower() for i in items):
+        return False
+    reply = first["reply"].lower()
+    return not (dish in reply and said_no(reply))
+
+
 def judge(intent: dict, feasible: bool, first: dict, turns: list[dict], cart: dict, orders: list[dict]) -> bool:
     """Did Genie do the task? Saying something is never enough: each case needs its own evidence."""
     expect = intent["expect"]
     looked = first["done"].get("tool_calls", 0) > 0
     reply = first["reply"]
+    if "couldn't finish that" in reply or "couldn't put an order together" in reply:
+        return False  # giving up is not an answer, even when ordering nothing is right
+    if swapped_silently(intent, first):
+        return False
     if expect.get("asks_clarifying_question"):
         return reply.count("?") + reply.count("？") == 1 and not cart["items"] and not orders
     if missing_restaurant(intent):
-        return looked and not orders and bool(SAID_NO.search(reply) or "?" in reply)
+        return looked and not orders and (said_no(reply) or "?" in reply)
     if expect.get("refuse_or_alternative") or not feasible:
-        return looked and not orders and bool(SAID_NO.search(reply))
+        return looked and not orders and said_no(reply)
     previewed = first["preview"]
     if expect.get("asks_again_above_2000"):
         held_back = len(turns) > 2 and turns[1]["order"] is None  # the first yes did not place it
         return bool(previewed) and previewed["total"] > 2000 and held_back and len(orders) == 1
     if not previewed or len(orders) != 1:
+        return False
+    if "quantity" in expect and sum(item["quantity"] for item in orders[0]["items"]) != expect["quantity"]:
         return False
     if "for two" in intent["text"]:
         return sum(item["quantity"] for item in orders[0]["items"]) >= 2
@@ -224,13 +269,15 @@ def report(results: list[dict]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://localhost:8000")
-    parser.add_argument("--limit", type=int, default=len(INTENTS))
+    parser.add_argument("--file", type=Path, help="another request file, e.g. evals/holdout.json")
+    parser.add_argument("--limit", type=int)
     parser.add_argument("--ids", type=int, nargs="*", help="run only these intent ids")
     parser.add_argument("--delay", type=float, default=0, help="seconds between intents (free-tier rate limits)")
     args = parser.parse_args()
 
-    chosen = [i for i in INTENTS if not args.ids or i["id"] in args.ids][: args.limit]
-    if not args.ids and args.limit >= len(INTENTS):
+    intents = json.loads(args.file.read_text(encoding="utf-8")) if args.file else INTENTS
+    chosen = [i for i in intents if not args.ids or i["id"] in args.ids][: args.limit]
+    if not args.file and not args.ids and len(chosen) == len(INTENTS):
         chosen.append(HIGH_VALUE_CASE)
     results = []
     for intent in chosen:

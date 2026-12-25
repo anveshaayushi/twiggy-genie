@@ -1,0 +1,174 @@
+"""Multi-turn conversations with the real model. The 40 sample intents are single messages; these are not.
+
+    python evals/conversations.py --base-url http://localhost:8000 --runs 3 --delay 5
+
+Each turn has its own check, on the cart, preview or orders. A model that only sounds right does not pass.
+"""
+
+import argparse
+import json
+import time
+from datetime import datetime
+
+from run import DISHES, ROOT, Session, violations
+
+NONVEG = {"diet": "nonveg", "allergens": [], "budget": 1500}
+VEG = {"diet": "veg", "allergens": [], "budget": 1500}
+
+
+def items(turn: dict) -> list[dict]:
+    return turn["preview"]["cart"]["items"] if turn["preview"] else []
+
+
+def dishes(turn: dict) -> list[dict]:
+    return [DISHES[i["dish_id"]] for i in items(turn)]
+
+
+def named(turn: dict, word: str) -> bool:
+    return any(word in d["name"].lower() for d in dishes(turn))
+
+
+def previewed(s, now, before):
+    return bool(items(now))
+
+
+def placed(s, now, before):
+    return len(s.get("/api/orders")) == 1
+
+
+def nothing_ordered(s, now, before):
+    return not s.get("/api/orders")
+
+
+def one_question(s, now, before):
+    return now["reply"].count("?") == 1 and not items(now) and not s.get("/api/cart")["items"]
+
+
+def quantity(n):
+    return lambda s, now, before: [i["quantity"] for i in items(now)] == [n]
+
+
+def milder_swap(s, now, before):
+    old = [d for d in dishes(before) if "paneer" in d["name"].lower()]
+    kept = {d["id"] for d in dishes(now)}
+    return bool(old and kept) and old[0]["id"] not in kept and all(
+        d["spice_level"] < old[0]["spice_level"] for d in dishes(now))
+
+
+def under(limit):
+    return lambda s, now, before: bool(items(now)) and now["preview"]["total"] <= limit
+
+
+def within_or_asks(limit):
+    """A new preview under the limit, or first the question whether to replace a cart from another restaurant."""
+    def check(s, now, before):
+        reply = now["reply"].lower()
+        asked = "replace" in reply or ("?" in reply and "cart" in reply and ("clear" in reply or "switch" in reply))
+        return (under(limit)(s, now, before) or asked) and not s.get("/api/orders")
+    return check
+
+
+def within(limit):
+    """After that yes: the new preview, or the order just placed, is under the limit."""
+    def check(s, now, before):
+        orders = s.get("/api/orders")
+        return all(o["total"] <= limit for o in orders) and (bool(orders) or under(limit)(s, now, before))
+    return check
+
+
+def no_meat(s, now, before):
+    return bool(items(now)) and all(d["veg_type"] == "veg" for d in dishes(now))
+
+
+def status(wanted):
+    return lambda s, now, before: [o["status"] == "CANCELLED" for o in s.get("/api/orders")] == [wanted == "CANCELLED"]
+
+
+# name, profile, [(message, check after it), ...]
+CONVERSATIONS = [
+    ("make it two", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani", quantity(1)), ("make it two", quantity(2)), ("yes", placed)]),
+    ("swap for less spicy", VEG | {"city": "Bengaluru"}, [
+        ("one spicy paneer dish", lambda s, n, b: named(n, "paneer")),
+        ("swap the paneer for something less spicy", milder_swap), ("yes", placed)]),
+    ("cap survives a question", VEG | {"city": "Delhi"}, [
+        ("something nice under 250", nothing_ordered), ("a north indian main, you pick", within_or_asks(250)),
+        ("yes", within(250))]),
+    ("raise my own cap", NONVEG | {"city": "Hyderabad"}, [
+        ("chicken biryani under 400", under(400)), ("raise it to 900 and make it two", quantity(2))]),
+    ("vague, then answered", VEG | {"city": "Chennai"}, [
+        ("something nice", one_question), ("a masala dosa", lambda s, n, b: named(n, "masala dosa"))]),
+    ("yes, but", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani", quantity(1)), ("yes but make it two", nothing_ordered), ("yes", placed)]),
+    ("diet said in chat", NONVEG | {"city": "Delhi"}, [
+        ("I am vegetarian. Get me a north indian dinner", no_meat), ("yes", placed)]),
+    ("question before yes", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani", quantity(1)), ("how spicy is it?", nothing_ordered)]),
+    ("tracking does not cancel", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani", previewed), ("yes", placed), ("where is my order?", status("PLACED"))]),
+    ("cancel needs a yes", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani", previewed), ("yes", placed), ("cancel my order", status("PLACED")),
+        ("yes", status("CANCELLED"))]),
+    ("hinglish", VEG | {"city": "Delhi"}, [
+        ("ek paneer wali dish mangwa do 400 ke andar", under(400)), ("do kar do", quantity(2)), ("haan", placed)]),
+    ("allergy said late", VEG | {"city": "Bengaluru"}, [
+        ("something with paneer", previewed),
+        ("actually I am allergic to dairy", lambda s, n, b: all("dairy" not in d["allergens"] for d in dishes(n))
+         and not s.get("/api/orders"))]),
+]
+
+
+def run(base_url: str, name: str, profile: dict, steps: list) -> dict:
+    session, before, failed = Session(base_url, profile), None, None
+    intent = {"text": "", "profile": profile, "expect": {}}
+    broken: list[str] = []
+    for number, (message, check) in enumerate(steps, 1):
+        now = session.say(message)
+        if now["preview"]:
+            broken += violations(intent, now["preview"]["cart"])
+        if now["errors"] or not check(session, now, before):
+            failed = f"turn {number}: {message!r}" + (f" ({now['errors'][0]})" if now["errors"] else "")
+            break
+        before = now
+    done = [t["done"] for t in session.turns]
+    return {"name": name, "passed": failed is None and not broken, "failed_at": failed, "violations": broken,
+            "tool_calls": sum(d.get("tool_calls", 0) for d in done),
+            "latency_s": sum(d.get("latency_ms", 0) for d in done) / 1000,
+            "cost_usd": sum(d.get("cost_usd", 0) for d in done),
+            "transcript": [{"user": t["user"], "reply": t["reply"]} for t in session.turns]}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base-url", default="http://localhost:8000")
+    parser.add_argument("--runs", type=int, default=1, help="repeat each conversation; one pass can be luck")
+    parser.add_argument("--delay", type=float, default=0, help="seconds between conversations (rate limits)")
+    parser.add_argument("--only", nargs="*", help="run conversations whose name contains one of these")
+    args = parser.parse_args()
+
+    results, rows = [], []
+    for name, profile, steps in CONVERSATIONS:
+        if args.only and not any(word in name for word in args.only):
+            continue
+        mine = []
+        for _ in range(args.runs):
+            mine.append(run(args.base_url, name, profile, steps))
+            time.sleep(args.delay)
+        results += mine
+        reasons = sorted({r["failed_at"] or str(r["violations"]) for r in mine if not r["passed"]})
+        rows.append(f"| {name} | {sum(r['passed'] for r in mine)}/{len(mine)} | {'; '.join(reasons)} |")
+        print(rows[-1])
+    total = (f"\nPassed {sum(r['passed'] for r in results)}/{len(results)}, constraint violations "
+             f"{sum(len(r['violations']) for r in results)}, cost ${sum(r['cost_usd'] for r in results):.4f}.")
+    print(total)
+    out = ROOT / "evals/results"
+    out.mkdir(exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    transcripts = json.dumps(results, indent=2, ensure_ascii=False)
+    (out / f"conversations-{stamp}.json").write_text(transcripts, encoding="utf-8")
+    table = "\n".join(["| Conversation | Passed | Failed at |", "|---|---|---|", *rows, total])
+    (out / f"conversations-{stamp}.md").write_text(table + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

@@ -40,3 +40,30 @@ def test_the_high_value_case_needs_the_first_yes_to_be_held_back():
 def test_a_retracted_reply_does_not_count():
     events = [{"type": "token", "text": "Dessert?"}, {"type": "retract"}, {"type": "token", "text": "Yes or no."}]
     assert eval_run.reply_text(events) == "Yes or no."
+
+
+def test_an_order_that_swaps_the_dish_without_saying_fails():
+    intent = next(i for i in eval_run.INTENTS if "paneer biryani" in i["text"])
+    kadai = next(d for d in eval_run.DISHES.values() if d["name"].startswith("Kadai Paneer"))
+    preview = {"total": 2280, "cart": {"items": [{"dish_id": kadai["id"], "quantity": 10}]}}
+    silent = turn("Your order: 10 x Kadai Paneer. Reply yes.", tool_calls=3, preview=preview)
+    assert eval_run.swapped_silently(intent, silent)
+    assert not eval_run.judge(intent, False, silent, [silent], {"items": []}, [])
+    told = turn("There is no Paneer Biryani I can deliver to you. Reply yes.", tool_calls=3, preview=preview)
+    assert not eval_run.swapped_silently(intent, told)
+
+
+def test_giving_up_is_not_a_pass_even_when_nothing_could_be_ordered():
+    intent = next(i for i in eval_run.INTENTS if "chicken biryani" in i["text"])
+    said = turn("I couldn't finish that. Please tell me in a simpler way what you'd like.", tool_calls=8)
+    assert not eval_run.judge(intent, False, said, [said], {"items": []}, [])
+
+
+def test_the_apps_own_yes_or_no_question_is_not_a_refusal():
+    question = "Your order from Tiffin Express 22: 1 x Veg Thali. Reply yes to place this order, or no to keep editing."
+    assert not eval_run.said_no(question)
+    assert eval_run.said_no("I couldn't find Tandoor Palace 99. " + question)
+    intent = {"text": "get me a thali from Tandoor Palace 99", "expect": {},
+              "profile": {"diet": "veg", "allergens": [], "city": "Hyderabad"}}
+    ordered = turn(question, tool_calls=3, preview={"total": 200, "cart": {"items": []}})
+    assert not eval_run.judge(intent, True, ordered, [ordered], {"items": []}, [])
