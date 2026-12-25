@@ -6,6 +6,22 @@ Food ordering for AI assistants: a commerce API, a remote MCP server, and Genie,
 - **MCP endpoint:** `_your URL_/mcp` (Streamable HTTP, bearer token per user)
 - **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
+## Sweet and tangy
+
+Search takes `max_sweet`, `min_tangy` and `max_tangy` (0 to 3) as well as the spice filters. A sweet limit stated in chat ("not too sweet", "no sweets", "no sugar", "kam meetha") is saved with the cart and enforced by the server until the order is placed or the user says "sweet is fine". The dataset has no sweetness or tanginess field, so the levels are judged by hand from the dish name ([app/taste.py](app/taste.py)): estimates of taste, not a sugar measurement.
+
+## Voice ordering
+
+Press the microphone and say, for example, "something spicy under 250, delivered in under 20 minutes". The words appear in the box for you to check, then you press Send, so a misheard "yes" cannot place an order. After a spoken message Genie reads its replies aloud; "Stop voice" turns that off. This uses the browser's Web Speech API: it needs a browser that supports speech recognition (such as Chrome), HTTPS or localhost, and in Chrome the audio is processed by Google's speech service.
+
+## Your usual
+
+After a user has ordered, the Genie page offers what they order most ("Your usual from ...?"). Adding it only fills the cart and opens the review page; ordering still needs the user's confirmation. Asking "get me my usual" in chat works the same way. Naming a restaurant ("my usual from Dosa Cafe 21") uses only past orders from there. A past order is not offered if it was cancelled, or if the restaurant or a dish no longer passes the user's diet, allergies, stated limits or the opening hours.
+
+## Live tracking
+
+After an order is placed in the chat, its card there shows each stage as the server pushes it (Server-Sent Events), with no reload. The Orders page does the same. Delivery is simulated: each stage takes about two minutes.
+
 ## Get a test token
 
 ```bash
@@ -89,6 +105,12 @@ The script runs the 40 sample intents through Genie and checks every preview, ca
 - Any constraint violation fails the intent.
 - Intent 5 (ten paneer biryanis) cannot reach ₹2,000 with this data, so an extra case checks the second yes with chicken biryani. It is reported separately.
 
+**Multi-turn conversations** (edits, swaps, changed limits, cancelling, Hinglish) have their own script, with a check after every turn:
+
+```bash
+python evals/conversations.py --base-url http://localhost:8000 --runs 3 --delay 5
+```
+
 ### Results
 
 Model `gemini-3.5-flash-lite` (free tier), 23 December 2026, commit `fbb44bd`, one full run:
@@ -115,6 +137,20 @@ How to read this:
 - Intent 5 passed on wording only: Genie ran out of steps and said "I couldn't finish that". Counted strictly, that is 38/40.
 - Both were fixed after this run and passed when retried on their own. The full set has not been run again since.
 
+## Delivery time
+
+ETA = longest prep time in the order + travel time at 20 km/h. Travel distance is the straight line from the restaurant's `lat`/`lng` to the user's address.
+
+Road distance was also built, and is off by default. The straight line was kept because:
+
+- The brief asks for "distance-based travel" and the dataset gives only coordinates, so every ETA can be checked from the data alone.
+- It needs no map service, saved road file or API key.
+- It works the same for any address. The road table covers only each city's centre; other addresses would get an estimate.
+
+The trade-off: real routes are longer than a straight line, so these ETAs are optimistic. For real deliveries, road distance would be the better choice.
+
+To switch: run `python scripts/road_distances.py` once (it saves driving distances from OpenStreetMap's OSRM server to `data/road_km.json`), then set `ROAD_DISTANCE=true`.
+
 ## Assumptions
 
 | Topic | Choice |
@@ -122,9 +158,10 @@ How to read this:
 | Closed restaurants | `is_open: false` always refuses. |
 | Opening hours (IST) | Enforced for signed-up users. **Eval tokens skip them**, so tests behave the same at any hour. |
 | Location | No geocoder: a user without coordinates is at the centre of their city's restaurants. |
-| ETA | Longest prep time in the order + straight-line distance at 20 km/h. |
+| ETA | Longest prep time in the order + straight-line distance at 20 km/h. See [Delivery time](#delivery-time). |
 | Price | Sum of dish prices. The dataset has no fees or taxes. |
 | Budget | The profile budget needs a second confirmation when exceeded. A limit stated in the request ("under ₹300") is a hard cap. |
 | Allergens | Free text is mapped to the dataset's labels ("cashew nuts" means tree nuts; "nuts" means peanut and tree nuts). An allergy it does not track (for example fish) is matched on dish names and needs a second yes. |
+| Allergies typed in chat | Genie's model passes them on, and code also reads plain wording ("I'm lactose intolerant", "milk makes me sick", "doodh se allergy hai"). If an unusual wording slips past both but names the allergen, the confirmation says which dish contains it. The profile's allergen boxes are the certain way: they do not depend on wording. |
 | Stated limits | An allergy is remembered for the user. A stricter diet or a price or time limit lasts until the order is placed or the cart is cleared. |
 | Spice level | The data uses 0 to 5. |
