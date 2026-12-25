@@ -23,8 +23,9 @@ from app.schemas import (
     ProfileIn,
     ProfileOut,
     SearchOut,
+    UsualOut,
 )
-from app.services import cart, catalog, orders, users
+from app.services import cart, catalog, orders, usual, users
 
 router = APIRouter()
 
@@ -176,6 +177,12 @@ def preview(user: Me):
 def place(body: Place, user: Me):
     with session_scope() as db:
         return orders.place_order(db, user, body.confirmation_id, override_code=body.override_code)
+
+
+@router.get("/api/usual", response_model=list[UsualOut])
+def my_usual(user: Me):
+    with session_scope() as db:
+        return usual.usual_orders(db, user)
 
 
 @router.get("/api/orders", response_model=list[OrderOut])

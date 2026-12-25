@@ -100,6 +100,7 @@ function Shell({ token, signOut }) {
       setCart(await call("/api/cart/items", { method: "POST", body }));
       bump();
       if (!body.set_quantity) setToast({ kind: "ok", text: body.replace_dish_id ? "Swapped. Review your order when you are ready." : "Added to your cart." });
+      return true;
     } catch (err) {
       if (err.data?.error === "different_restaurant") setReplacing(body);
       else setToast({ kind: "error", text: friendly(err.data, err.message) });

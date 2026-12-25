@@ -133,6 +133,15 @@ class PreviewOut(BaseModel):
     next_step: str
 
 
+class UsualOut(BaseModel):
+    restaurant_id: str
+    restaurant_name: str
+    times_ordered: int
+    items: list[LineOut]
+    total: int
+    eta_minutes: int
+
+
 class OrderOut(BaseModel):
     order_id: str
     status: str

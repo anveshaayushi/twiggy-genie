@@ -22,6 +22,7 @@ from app.models import Cart, ChatState
 from app.services import cart as cart_service
 from app.services import catalog
 from app.services import users
+from app.services.usual import HISTORY, usual_orders
 
 MAX_STEPS = 8  # model calls per user message
 KEEP_TURNS = 8  # user turns of history sent to the model
@@ -98,6 +99,10 @@ OUT_OF_STEPS = """
 
 You have no more tool calls for this message, and no order has been prepared. In one or two short sentences, say
 what you looked for and what you could or could not find, and ask one question about how to go on."""
+
+ASKS_FOR_USUAL = re.compile(
+    r"\b(usual|same as (my )?last (time|order)|same again|order (it |that )?again|reorder|repeat (my )?(last )?order)\b",
+    re.I)
 
 # A message that only changes how many: "make it three", "3 plate kar do". Code does this itself, so it is
 # always "set to N" (never "add N more") and always followed by a fresh preview.
@@ -242,6 +247,30 @@ def _dead_end(token: str, message: str) -> str:
         names = " or ".join(d.title() for d in nowhere)
         return f"I couldn't find any {names} that I can deliver to you. Would you like something else?"
     return "I couldn't put an order together from that. Which dish or cuisine would you like, and up to what price?"
+
+
+def _usual_note(token: str, message: str) -> str:
+    """What to add to the prompt when the user asks for their usual. The app reads the history, not the model."""
+    place = other_place(message, "")  # the restaurant they named, or empty
+    with session_scope() as db:
+        user = users.authenticate(db, token)
+        found = usual_orders(db, user, limit=HISTORY if place else 2)
+    if place:
+        found = [u for u in found if f"{u.restaurant_name.lower()} ".startswith(f"{place} ")][:2]
+        if not found:
+            return (f"\n\nThis user has no past order from {place.title()} that can be ordered again. Say so and ask "
+                    "what they would like from there. Add nothing from another restaurant.")
+    if not found:
+        return ("\n\nFrom this user's past orders: there is none that can be ordered again right now. If they ask "
+                "for their usual, say so and ask what they would like.")
+    lines = []
+    for u in found:
+        items = ", ".join(f"{i.quantity} x {i.name} (dish_id {i.dish_id})" for i in u.items)
+        lines.append(f"- {u.restaurant_name}: {items}; ₹{u.total}; ordered {u.times_ordered} time(s)")
+    return ("\n\nFrom this user's past orders, most repeated first. If they ask for their usual or to repeat an "
+            "order, add exactly the dishes of the first line with add_to_cart, then call preview_order. If they name a "
+            "restaurant that is not listed here, say there is no past order from it and add nothing:\n"
+            + "\n".join(lines))
 
 
 def reset(user_id: str) -> None:
@@ -405,7 +434,7 @@ async def _cancel(mcp: Client, pending: dict, history: list[dict], emit: Emit) -
 
 
 async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dict,
-                 caps: dict, new_cart: bool, token: str) -> dict | None:
+                 caps: dict, new_cart: bool, token: str, note: str = "") -> dict | None:
     """The agent loop. Returns what is now waiting for the user's yes, if anything."""
     # Some model APIs reject "additionalProperties" in a tool schema. The server enforces it either way.
     tools = [{"type": "function", "function": {
@@ -417,7 +446,7 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
     cancelling = None  # the order the model wants to cancel
     used: set[str] = set()  # tools that worked this turn
     said = history[_last_user(history)]["content"]
-    prompt = SYSTEM_PROMPT
+    prompt = SYSTEM_PROMPT + note
     prompt += f"\n- Twiggy's menus have these dishes and no others: {', '.join(await asyncio.to_thread(dish_names))}."
     if not HINDI.search(said):
         prompt += "\n- The latest message is in English: reply in English."
@@ -554,7 +583,8 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                     usage["tool_calls"] += 3
                     pending = await _set_quantity(mcp, dish_id, count, history, emit)
                 else:
-                    pending = await _think(mcp, model, history, emit, usage, caps, new_cart, token)
+                    note = await asyncio.to_thread(_usual_note, token, message) if ASKS_FOR_USUAL.search(message) else ""
+                    pending = await _think(mcp, model, history, emit, usage, caps, new_cart, token, note)
 
     await asyncio.to_thread(_save, user_id, _trim(history), pending)
     return usage

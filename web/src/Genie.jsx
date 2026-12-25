@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CartCard, PreviewCard, SecondYes } from "./Order.jsx";
-import { DIETS, STATUS, SWEET_LIMITS, capital, filters, friendly, rupees, shortId, tracked, without, words } from "./lib.js";
+import { DIETS, STATUS, SWEET_LIMITS, capital, filters, friendly, itemCount, rupees, shortId, tracked, without, words } from "./lib.js";
 import { useMenu, useStore } from "./store.js";
 import { canListen, listen, quiet } from "./voice.js";
 import { AllergenRow, CuisineArt, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
@@ -325,6 +325,44 @@ function Composer({ big }) {
   );
 }
 
+/** A popup offering what this user orders most. It only fills the cart and opens the review page. */
+function Usual() {
+  const { call, cart, changeCart, go } = useStore();
+  const [usual, setUsual] = useState(null);
+  const [closed, setClosed] = useState(() => { try { return sessionStorage.getItem("genie-usual-closed") === "yes"; } catch { return false; } });
+  const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    if (!closed) call("/api/usual").then((list) => setUsual(list[0] ?? null)).catch(() => {});
+  }, []);
+  if (closed || !usual || !cart || itemCount(cart) > 0 && !adding) return null;
+  const close = () => {
+    try { sessionStorage.setItem("genie-usual-closed", "yes"); } catch { /* private window */ }
+    setClosed(true);
+  };
+  const add = async () => {
+    setAdding(true);
+    for (const item of usual.items) {
+      if (!(await changeCart({ dish_id: item.dish_id, quantity: item.quantity }))) return setAdding(false); // a message says why
+    }
+    go("cart/review");
+  };
+  const often = usual.times_ordered > 1;
+  return (
+    <aside className="usual" aria-label="Order suggestion">
+      <button className="shut" onClick={close} aria-label="Close suggestion"><Icon name="close" size={16} /></button>
+      <span className="eyebrow">{often ? `Ordered ${usual.times_ordered} times` : "Ordered last time"}</span>
+      <h3>{often ? "Your usual" : "Again"} from {usual.restaurant_name}?</h3>
+      <p>{usual.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
+      <p className="fine">{rupees(usual.total)} • about {usual.eta_minutes} min</p>
+      <span className="pair">
+        <button className="btn primary small" disabled={adding} onClick={add}>Add to cart</button>
+        <button className="btn small" onClick={close}>Not now</button>
+      </span>
+      <p className="fine">Nothing is ordered until you confirm.</p>
+    </aside>
+  );
+}
+
 function Home() {
   const { profile, cuisines, chat } = useStore();
   const ideas = ["Something spicy under ₹300 in 45 minutes",
@@ -335,6 +373,7 @@ function Home() {
       <h1>Tell Genie what you’re craving{profile ? ` in ${profile.city}` : ""}.</h1>
       <p className="lead">Describe a craving, spice level or time limit. Genie searches menus, fills your cart, and waits for your clear yes before ordering anything.</p>
       <Composer big />
+      <Usual />
       {profile && (
         <div className="active">
           <div className="chips">
