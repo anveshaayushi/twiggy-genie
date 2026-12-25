@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import rules, taste
+from app import roads, rules, taste
 from app.config import get_settings
 from app.errors import DomainError
 from app.models import Cart, Dish, Restaurant
@@ -13,7 +13,7 @@ from app.services.users import UserCtx
 
 
 def travel_km(user: UserCtx, restaurant: Restaurant) -> float:
-    return rules.distance_km(user.lat, user.lng, restaurant.lat, restaurant.lng)
+    return roads.travel_km(user.lat, user.lng, restaurant)
 
 
 def eta_for(user: UserCtx, restaurant: Restaurant, prep_minutes: int) -> int:

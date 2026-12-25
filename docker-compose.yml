@@ -14,5 +14,6 @@ services:
       LLM_OUTPUT_USD_PER_M: ${LLM_OUTPUT_USD_PER_M:-3.75}
       CHAT_PER_USER_PER_HOUR: ${CHAT_PER_USER_PER_HOUR:-40}
       CHAT_PER_DAY: ${CHAT_PER_DAY:-500}
+      ROAD_DISTANCE: ${ROAD_DISTANCE:-false}
     ports: ["8000:8000"]
     depends_on: { db: { condition: service_healthy } }

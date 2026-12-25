@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     # Business rules
     enforce_hours: bool = True  # opening hours apply to signed-up users, never to eval tokens
     travel_kmph: float = 20
+    road_distance: bool = False  # ETA travel: straight line; true = by road, from data/road_km.json
     confirmation_ttl_minutes: int = 10
     stage_seconds: int = 120  # order simulator: time spent in each status
     high_value_limit: int = 2000
