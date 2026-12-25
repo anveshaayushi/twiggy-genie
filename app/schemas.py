@@ -126,6 +126,7 @@ class PreviewOut(BaseModel):
     expires_at: datetime
     cart: CartOut
     total: int
+    budget: int | None  # the profile's default budget; an order above it needs a second yes
     delivery_address: str
     requires_extra_confirmation: bool
     extra_confirmation_reasons: list[str]

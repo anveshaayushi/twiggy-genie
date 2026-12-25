@@ -233,6 +233,44 @@ _MINUTES = re.compile(
 _HOUR = re.compile(r"\b(?:in|within|under|less than)\s+(half an|an|one|1)\s+hour\b", re.I)
 
 
+_BROWSE = re.compile(r"\b(?:show|list|see|what|which|any|find|suggest)\b[^.!?]*"
+                     r"\b(?:dishes|items|options|things|ones|restaurants|places)\s+(?:\w+\s+){0,2}$", re.I)
+_NEW_CAP = re.compile(
+    rf"\b(?:raise|increase|stretch|bump|extend|change)\s+(?:it|that|this|(?:the |my )?(?:\w+ )?(?:budget|limit|cap))?"
+    rf"\s*(?:up )?(?:to\s+)?{_CURRENCY}?\s*{_NUMBER}{_OTHER_UNIT}"
+    rf"|{_NUMBER}\s*(?:₹|(?:rs|inr|rupees?|bucks)\b)?\s*(?:is|also)\s+(?:fine|ok|okay|alright)\b", re.I)
+_NO_PRICE_CAP = re.compile(
+    r"\b(?:forget|ignore|drop|remove|no|without)\s+(?:the |my |any |a )?(?:price |money )?(?:budget|limit|cap)\b"
+    r"|\b(?:price|cost|money|budget)\s+(?:doesn['\u2019]?t matter|is not an issue|is no issue|no bar)", re.I)
+_NO_TIME_CAP = re.compile(r"\b(?:no (?:rush|hurry)|take your time|time (?:doesn['\u2019]?t matter|is not an issue)"
+                          r"|(?:forget|ignore|drop|remove) the time(?: limit)?)\b", re.I)
+
+
+def new_price_cap(message: str) -> int | None:
+    """"raise it to 500", "500 is fine". Only meaningful when a cap is already set."""
+    match = _NEW_CAP.search(message)
+    value = int((match.group(1) or match.group(2)).replace(",", "")) if match else 0
+    return value if 50 <= value <= 1_000_000 else None
+
+
+_MINS = r"(\d{1,3})\s*(?:min|mins|mts|minutes)"
+_FINE = r"\s+(?:(?:is|bhi)\s+)?(?:also\s+)?(?:fine|ok|okay|alright|chalega|works)\b"
+_NEW_TIME_CAP = re.compile(
+    rf"\b(?:make|raise|increase|stretch|bump|extend|change)\s+(?:it|that|the (?:time|delivery)(?: limit)?)\s+"
+    rf"(?:to\s+)?{_MINS}\b|\b{_MINS}{_FINE}|\b(half an|an|one|1)\s+hour{_FINE}", re.I)
+
+
+def new_time_cap(message: str) -> int | None:
+    """"40 minutes is fine", "make it 40 minutes". Only meaningful when a time limit is already set."""
+    match = None if "?" in message or "\uff1f" in message else _NEW_TIME_CAP.search(message)
+    if not match:
+        return None
+    if hour := match.group(3):
+        return 30 if hour.lower().startswith("half") else 60
+    value = int(match.group(1) or match.group(2))
+    return value if 10 <= value <= 240 else None
+
+
 # A sweet limit on the 0-3 scale of app/taste.py. "Not too sweet" rules out only the very sweet dishes,
 # "no sweets" also the clearly sweet ones, "no sugar" anything with some sweetness.
 _NO_SUGAR = re.compile(
@@ -266,6 +304,50 @@ def drops_sweet_limit(message: str) -> bool:
     return bool(_SWEET_IS_FINE.search(message.replace("\u2019", "'"))) and stated_sweet_limit(message) is None
 
 
+def drops_price_cap(message: str) -> bool:
+    return bool(_NO_PRICE_CAP.search(message))
+
+
+def drops_time_cap(message: str) -> bool:
+    return bool(_NO_TIME_CAP.search(message))
+
+
+_DIET_WORD = r"(jain|egg(?:e|i)tarian|shakahari|(?:pure |strict(?:ly)? )?veg(?:etarian|gie)?)"
+_I_AM = re.compile(rf"\b(?:i am|i'm|im|we are|we're|main|mai|mein|hum)\s+(?:a |an |all |also |strictly |strict |pure )*"
+                   rf"{_DIET_WORD}\b", re.I)
+_DIET_FOOD = re.compile(rf"(?<!not )(?<!no )\b{_DIET_WORD}\s+(?:only|food|meals?|lunch|dinner|breakfast|khana)\b"
+                        rf"|(?<!not )\b(?:only|pure|strictly|sirf|shudh)\s+{_DIET_WORD}\b"
+                        rf"|^\s*(?:something |anything )?{_DIET_WORD}(?: please| pls)?\s*[.!]*$", re.I)
+_EATS_EGG = re.compile(
+    r"\b(?:eat|have|take|with|except(?: for)?)\s+eggs?\b|\beggs? (?:is|are) (?:fine|ok|okay)\b", re.I)
+_NO_EGG = re.compile(r"\b(?:don'?t|do not|never|no|can'?t|cannot)\s+(?:eat|have|take)?\s*eggs?\b", re.I)
+_MEAT = re.compile(r"\b(?:chicken|mutton|fish|prawns?|crab|meat|rogan josh|non[- ]?veg\w*)\b", re.I)
+_MEAT_IS_FINE = re.compile(r"\bnon[- ]?veg(?:etarian)?\s+(?:is |bhi )?(?:also )?(?:fine|ok|okay|chalega)\b", re.I)
+
+
+def stated_diet(message: str) -> str | None:
+    """A diet written plainly in a message: "I am vegetarian", "jain food". A backstop like stated_limits.
+
+    "veg biryani" names a dish and "one jain meal and a chicken biryani" is for two people, so neither counts.
+    """
+    text = message.replace("\u2019", "'")
+    if _MEAT_IS_FINE.search(text):
+        return "nonveg"
+    said = _I_AM.search(text)
+    if not said:
+        if _MEAT.search(text) or text.rstrip().endswith("?") and not _REQUEST.match(text):
+            return None
+        said = _DIET_FOOD.search(text)
+    if not said:
+        return None
+    word = next(g for g in said.groups() if g).lower()
+    if word == "jain":
+        return "jain"
+    if word.startswith("egg") or (_EATS_EGG.search(text) and not _NO_EGG.search(text)):
+        return "eggetarian"
+    return "veg"
+
+
 def stated_limits(message: str) -> dict[str, int]:
     """Price and time limits written plainly in a message. A backstop for when the model drops them.
 
@@ -274,8 +356,15 @@ def stated_limits(message: str) -> dict[str, int]:
     def number(text: str) -> int:
         return int(text.replace(",", ""))
 
-    money = [number(m.group(2)) for pattern in _MONEY_WITH_CURRENCY for m in pattern.finditer(message)]
+    def browsing(match: re.Match) -> bool:
+        # "show me dishes under 200" filters a list. It does not cap the order that may follow.
+        return bool(_BROWSE.search(message[:match.start()]))
+
+    money = [number(m.group(2)) for pattern in _MONEY_WITH_CURRENCY for m in pattern.finditer(message)
+             if not browsing(m)]
     for match in _MONEY_BARE.finditer(message):
+        if browsing(match):
+            continue
         value = number(match.group(2))
         # A bare small number is more likely a count or a time than rupees.
         if value >= (100 if match.group(1).lower() == "within" else 50):

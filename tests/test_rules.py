@@ -80,3 +80,22 @@ def test_free_text_allergies(terms, labels):
 ])
 def test_limits_are_read_only_when_clear(message, limits):
     assert rules.stated_limits(message) == limits
+
+
+@pytest.mark.parametrize("heard", [
+    "i wanna have something spicy under 250 which can be delivered in under 20 mins",
+    "I want something spicy under ₹250 which can be delivered in under 20 minutes",
+    "something spicy under 250 rupees delivered within 20 minutes",
+])
+def test_limits_in_a_spoken_request_are_read(heard):
+    assert rules.stated_limits(heard) == {"max_total": 250, "max_eta_minutes": 20}
+
+
+@pytest.mark.parametrize("message, minutes", [
+    ("40 minutes is fine", 40), ("ok make it 40 minutes", 40), ("40 min chalega", 40), ("45 mins also ok", 45),
+    ("increase the time to 60 minutes", 60), ("half an hour is fine", 30), ("an hour is okay", 60),
+    ("is 40 minutes ok?", None), ("40 minutes is too long", None), ("40 minutes nahi chalega", None),
+    ("make it 2 plates", None), ("it has been 40 minutes", None), ("450 is fine", None),
+])
+def test_a_new_time_limit_is_read_only_from_clear_agreement(message, minutes):
+    assert rules.new_time_cap(message) == minutes

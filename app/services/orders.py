@@ -61,7 +61,7 @@ def preview_order(db: Session, user: UserCtx, **constraints) -> PreviewOut:
                       "with that code.")
     return PreviewOut(
         confirmation_id=confirmation.id, expires_at=confirmation.expires_at,
-        cart=cart_service.build_cart(db, user, cart), total=total, delivery_address=user.address,
+        cart=cart_service.build_cart(db, user, cart), total=total, budget=user.budget, delivery_address=user.address,
         requires_extra_confirmation=bool(reasons), extra_confirmation_reasons=reasons, next_step=next_step,
     )
 

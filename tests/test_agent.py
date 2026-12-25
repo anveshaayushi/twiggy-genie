@@ -64,7 +64,7 @@ def chat(server):
         response = httpx.post(f"{url}/api/chat", json={"message": message}, headers=auth, timeout=30)
         return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
 
-    say.model = model
+    say.model, say.auth = model, auth
     say.orders = lambda: httpx.get(f"{url}/api/orders", headers=auth).json()
     return say
 
