@@ -125,6 +125,10 @@ def restaurants(
     min_rating: Annotated[float | None, Query(ge=0, le=5)] = None,
     max_eta_minutes: Annotated[int | None, Query(ge=1, le=MAX_MINUTES)] = None,
     min_spice: Annotated[int | None, Query(ge=0, le=5)] = None,
+    max_spice: Annotated[int | None, Query(ge=0, le=5)] = None,
+    max_sweet: Annotated[int | None, Query(ge=0, le=3)] = None,
+    min_tangy: Annotated[int | None, Query(ge=0, le=3)] = None,
+    max_tangy: Annotated[int | None, Query(ge=0, le=3)] = None,
     exclude_allergens: Annotated[list[str] | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 20,
 ):
@@ -132,7 +136,9 @@ def restaurants(
         return catalog.search_restaurants(
             db, user, cuisine=cuisine, name=name, dish=dish, diet="veg" if veg else None,
             exclude_allergens=exclude_allergens, max_price=max_price, min_rating=min_rating,
-            max_eta_minutes=max_eta_minutes, min_spice=min_spice, limit=limit, remember_diet=False,
+            max_eta_minutes=max_eta_minutes, min_spice=min_spice, max_spice=max_spice, max_sweet=max_sweet,
+            min_tangy=min_tangy, max_tangy=max_tangy, limit=limit,
+            remember_diet=False,
         )
 
 

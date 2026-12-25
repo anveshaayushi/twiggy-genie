@@ -233,6 +233,39 @@ _MINUTES = re.compile(
 _HOUR = re.compile(r"\b(?:in|within|under|less than)\s+(half an|an|one|1)\s+hour\b", re.I)
 
 
+# A sweet limit on the 0-3 scale of app/taste.py. "Not too sweet" rules out only the very sweet dishes,
+# "no sweets" also the clearly sweet ones, "no sugar" anything with some sweetness.
+_NO_SUGAR = re.compile(
+    r"\b(?:no|without|avoid(?:ing)?|zero)\s+(?:added\s+)?sugar\b(?!\s+(?:rush|spike|crash|limit))"
+    r"|\bsugar[- ]?free\b", re.I)
+_NO_SWEETS = re.compile(
+    r"\b(?:no|without|avoid(?:ing)?|skip(?: the)?)\s+(?:sweets?|sweet (?:food|dish|dishes)|desserts?)\b"
+    r"(?!\s+limit)|\b(?:nothing|not anything)\s+sweet\b|\bmeetha\s+(?:nahi|nahin|mat)\b|\bno\s+meetha\b", re.I)
+_LESS_SWEET = re.compile(
+    r"\bnot\s+(?:too|very|so|overly)\s+sweet\b|\bnot\s+too\s+much\s+(?:sugar|sweet)\b"
+    r"|\b(?:less|low|lower|limit(?:ed)?)\s+(?:on\s+)?(?:the\s+)?(?:sugar|sweetness)\b"
+    r"|\bsugar\s+(?:rush|spike|crash|limit)\b|\bsweet\s+limit\b|\b(?:mildly|lightly|slightly)\s+sweet\b"
+    r"|\bkam\s+(?:meetha|mitha|sugar)\b|\b(?:zyada|jyada|bahut)\s+(?:meetha|mitha)\s+(?:nahi|nahin|mat)\b", re.I)
+_SWEET_IS_FINE = re.compile(
+    r"\b(?:sweets?|sugar|desserts?|meetha)\s+(?:is |are |bhi )?(?:also )?(?:fine|ok|okay|alright|allowed|chalega)\b"
+    r"(?!\s*[?\uff1f])|\b(?:remove|drop|lift|forget|clear|cancel|ignore)\s+(?:the\s+|my\s+)?"
+    r"(?:sweet|sugar)(?:ness)?\s+limit\b|\bno\s+(?:sweet|sugar)(?:ness)?\s+limit\b|\bany\s+sweetness\b"
+    r"|\b(?:don'?t|do not)\s+(?:care|mind|worry)\b[^.,;]{0,20}\b(?:sugar|sweet)\w*(?:\s+(?:rush|limit))?", re.I)
+
+
+def stated_sweet_limit(message: str) -> int | None:
+    """"No sugar" -> 0, "no sweets" -> 1, "not too sweet" -> 2, anything else -> None."""
+    text = _SWEET_IS_FINE.sub(" ", message.replace("\u2019", "'"))
+    for level, pattern in enumerate((_NO_SUGAR, _NO_SWEETS, _LESS_SWEET)):
+        if pattern.search(text):
+            return level
+    return None
+
+
+def drops_sweet_limit(message: str) -> bool:
+    return bool(_SWEET_IS_FINE.search(message.replace("\u2019", "'"))) and stated_sweet_limit(message) is None
+
+
 def stated_limits(message: str) -> dict[str, int]:
     """Price and time limits written plainly in a message. A backstop for when the model drops them.
 

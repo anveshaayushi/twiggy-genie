@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import rules
+from app import rules, taste
 from app.config import get_settings
 from app.errors import DomainError
 from app.models import Cart, CartItem, Dish
@@ -77,16 +77,20 @@ def build_cart(db: Session, user: UserCtx, cart: Cart) -> CartOut:
     for dish, _ in lines:
         if reason := rules.violation(dish, diet, allergens):
             warnings.append(f"{dish.name} can no longer be ordered: it {reason}.")
+        if taste.sweeter_than(dish.name, cart.max_sweet):
+            warnings.append(f"{dish.name} is sweeter than the limit you set.")
     if restaurant and (reason := catalog.unavailable_reason(user, restaurant)):
         warnings.append(reason)
 
     return CartOut(
         restaurant_id=restaurant.id if restaurant else None,
         restaurant_name=restaurant.name if restaurant else None,
-        items=[LineOut(dish_id=d.id, name=d.name, quantity=q, unit_price=d.price, line_total=d.price * q)
+        items=[LineOut(dish_id=d.id, name=d.name, quantity=q, unit_price=d.price, line_total=d.price * q,
+                       spice_level=d.spice_level, sweet_level=taste.levels(d.name)[0],
+                       tangy_level=taste.levels(d.name)[1])
                for d, q in lines],
         total=total, eta_minutes=eta, diet_applied=diet, allergens_excluded=allergens,
-        max_total=cart.max_total, max_eta_minutes=cart.max_eta_minutes, warnings=warnings,
+        max_total=cart.max_total, max_eta_minutes=cart.max_eta_minutes, max_sweet=cart.max_sweet, warnings=warnings,
     )
 
 
@@ -136,6 +140,9 @@ def add_to_cart(
     limit_diet, allergens = effective_limits(user, cart)
     if reason := rules.violation(dish, limit_diet, allergens):
         raise DomainError("dish_not_allowed", f"{dish.name} was not added: it {reason}.")
+    if taste.sweeter_than(dish.name, cart.max_sweet):
+        raise DomainError("too_sweet", f"Not added: {dish.name} is sweeter than the limit the user stated. "
+                          "The user can lift it by saying 'sweet is fine'.")
 
     if replace_dish_id:
         replaced = quantities.pop(replace_dish_id.strip().upper(), None)
@@ -181,7 +188,7 @@ def clear_cart(db: Session, user: UserCtx) -> CartOut:
     """Empty the cart and forget per-order limits. Stated allergies are kept."""
     cart = lock_cart(db, user.id)
     cart.items.clear()
-    cart.diet = cart.max_total = cart.max_eta_minutes = None
+    cart.diet = cart.max_total = cart.max_eta_minutes = cart.max_sweet = None
     cart.version += 1
     db.flush()
     return build_cart(db, user, cart)

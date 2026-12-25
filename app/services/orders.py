@@ -7,7 +7,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import rules
+from app import rules, taste
 from app.config import get_settings
 from app.errors import DomainError
 from app.models import Cart, Confirmation, Order, OrderItem
@@ -31,6 +31,8 @@ def _check_cart(user: UserCtx, cart: Cart) -> tuple[int, int]:
     for dish, _ in lines:
         if reason := rules.violation(dish, diet, allergens):
             raise DomainError("dish_not_allowed", f"{dish.name} cannot be ordered: it {reason}.")
+        if taste.sweeter_than(dish.name, cart.max_sweet):
+            raise DomainError("too_sweet", f"{dish.name} is sweeter than the limit the user stated.")
     total, eta = cart_service.totals(user, lines)
     if cart.max_total is not None and total > cart.max_total:
         raise DomainError("over_max_total", f"Total ₹{total} is over the ₹{cart.max_total} limit the user stated.")
@@ -105,7 +107,7 @@ def place_order(db: Session, user: UserCtx, confirmation_id: str, *, override_co
     db.add(order)
     confirmation.used_at, confirmation.order_id = order.placed_at, order.id
     cart.items.clear()
-    cart.diet = cart.max_total = cart.max_eta_minutes = None  # per-order limits end with the order
+    cart.diet = cart.max_total = cart.max_eta_minutes = cart.max_sweet = None  # per-order limits end here
     cart.version += 1
     db.flush()
     db.refresh(order, ["restaurant"])

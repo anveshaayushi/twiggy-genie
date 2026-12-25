@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import rules
+from app import rules, taste
 from app.config import get_settings
 from app.errors import DomainError
 from app.models import Cart, Dish, Restaurant
@@ -35,11 +35,20 @@ def unavailable_reason(user: UserCtx, restaurant: Restaurant) -> str | None:
 
 def dish_out(dish: Dish, diet: str, allergens: list[str]) -> DishOut:
     reason = rules.violation(dish, diet, allergens)
+    sweet, tangy = taste.levels(dish.name)
     return DishOut(
         dish_id=dish.id, name=dish.name, veg_type=dish.veg_type, jain_friendly=dish.jain_friendly,
-        spice_level=dish.spice_level, allergens=dish.allergens, price=dish.price,
+        spice_level=dish.spice_level, sweet_level=sweet, tangy_level=tangy, allergens=dish.allergens, price=dish.price,
         prep_minutes=dish.prep_minutes, rating=dish.rating, allowed=reason is None, blocked_reason=reason,
     )
+
+
+def _tastes_right(dish: Dish, max_sweet: int | None, min_tangy: int | None, max_tangy: int | None) -> bool:
+    tangy = taste.levels(dish.name)[1]
+    if (min_tangy is not None or max_tangy is not None) and tangy is None:
+        return False
+    return (not taste.sweeter_than(dish.name, max_sweet)
+            and (min_tangy is None or tangy >= min_tangy) and (max_tangy is None or tangy <= max_tangy))
 
 
 def _restaurant_out(user: UserCtx, r: Restaurant, **extra) -> RestaurantOut:
@@ -68,7 +77,9 @@ def search_restaurants(
     db: Session, user: UserCtx, *, cuisine: str | None = None, name: str | None = None,
     dish: str | None = None, diet: str | None = None, exclude_allergens: list[str] | None = None,
     max_price: int | None = None, min_rating: float | None = None, max_eta_minutes: int | None = None,
-    min_spice: int | None = None, limit: int = 8, dishes_per_restaurant: int = 4, remember_diet: bool = True,
+    min_spice: int | None = None, max_spice: int | None = None, max_sweet: int | None = None,
+    min_tangy: int | None = None, max_tangy: int | None = None, restaurant_id: str | None = None, limit: int = 8,
+    dishes_per_restaurant: int = 4, remember_diet: bool = True,
 ) -> SearchOut:
     diet, allergens = _limits(db, user, diet, exclude_allergens, remember_diet)
     query = select(Restaurant).where(Restaurant.city == user.city)
@@ -76,6 +87,8 @@ def search_restaurants(
         query = query.where(Restaurant.cuisine.icontains(cuisine.strip(), autoescape=True))
     if name:
         query = query.where(Restaurant.name.icontains(name.strip(), autoescape=True))
+    if restaurant_id:
+        query = query.where(Restaurant.id == restaurant_id.strip().upper())
     if min_rating is not None:
         query = query.where(Restaurant.rating >= min_rating)
     restaurants = db.scalars(query.order_by(Restaurant.rating.desc(), Restaurant.id)).all()
@@ -95,6 +108,8 @@ def search_restaurants(
             if rules.violation(d, diet, allergens) is None
             and (max_price is None or d.price <= max_price)
             and (min_spice is None or d.spice_level >= min_spice)
+            and (max_spice is None or d.spice_level <= max_spice)
+            and _tastes_right(d, max_sweet, min_tangy, max_tangy)
             and all(w in d.name.lower() for w in words)
             and (max_eta_minutes is None or eta_for(user, r, d.prep_minutes) <= max_eta_minutes)
         ]
@@ -104,15 +119,26 @@ def search_restaurants(
         cheapest: dict[str, Dish] = {}
         for d in sorted(matches, key=lambda d: (d.price, -d.rating)):
             cheapest.setdefault(d.name, d)
-        top = sorted(cheapest.values(), key=lambda d: (-d.rating, d.price))[:dishes_per_restaurant]
+        over = lambda d: user.budget is not None and d.price > user.budget  # noqa: E731
+        top = sorted(cheapest.values(), key=lambda d: (over(d), -d.rating, d.price))[:dishes_per_restaurant]
         results.append(_restaurant_out(
             user, r, matching_dishes=len(matches), eta_minutes=min(eta_for(user, r, d.prep_minutes) for d in top),
             dishes=[dish_out(d, diet, allergens) for d in top],
         ))
 
+    # Nothing by that name anywhere the user can order from: say so, or a model keeps searching for it.
+    nowhere = bool(words) and not results and not (cuisine or name or restaurant_id or min_rating) and not any(
+        rules.violation(d, diet, allergens) is None and all(w in d.name.lower() for w in words)
+        for r in restaurants if unavailable_reason(user, r) is None for d in menu[r.id])
+
+    if user.budget is not None:  # the sort is stable: rating order holds within each group
+        results.sort(key=lambda r: r.dishes[0].price > user.budget)
     note = None
     if name and not restaurants:
         note = f"No restaurant matching '{name}' exists in {user.city} with these filters."
+    elif nowhere:
+        note = (f"No restaurant that can deliver to the user has a dish matching '{dish}' that they may eat. "
+                "Do not search for it again: tell the user, and offer something else.")
     elif restaurants and len(closed_because) == len(restaurants):
         note = f"Every matching restaurant is closed right now. For example: {closed_because[0]}"
     elif not results:

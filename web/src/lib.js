@@ -36,11 +36,17 @@ export function friendly(data, fallback = "Something went wrong. Please try agai
   return MESSAGES[data.error] ?? amounts(data.message || fallback).replace("limit the user stated", "limit you set");
 }
 
+/** A sweetness cap (0 to 3, see app/taste.py), in words. */
+export const SWEET_LIMITS = ["no sugar", "no sweets", "not too sweet", "any sweetness"];
+
 /** The filters of a search, in words. */
 export function filters(args) {
   return [
     args.cuisine, args.dish && `“${args.dish}”`, args.name && `restaurant “${args.name}”`,
     args.diet && DIETS[args.diet], args.min_spice != null && `spice ${args.min_spice} or more`,
+    args.max_spice != null && `spice ${args.max_spice} or less`,
+    args.max_sweet != null && SWEET_LIMITS[args.max_sweet], args.min_tangy > 0 && "tangy",
+    args.max_tangy != null && "not too tangy",
     args.max_price && `up to ${rupees(args.max_price)} a dish`, args.max_eta_minutes && `within ${args.max_eta_minutes} min`,
     args.min_rating && `restaurant rating ${args.min_rating}+`,
     // A model may send one name instead of a list. The step is still shown, so this must not throw.

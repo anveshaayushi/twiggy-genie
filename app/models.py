@@ -84,6 +84,7 @@ class Cart(Base):
     extra_allergens: Mapped[list[str]] = mapped_column(default=list)
     max_total: Mapped[int | None]
     max_eta_minutes: Mapped[int | None]
+    max_sweet: Mapped[int | None]  # 0-3, see app/taste.py
     items: Mapped[list["CartItem"]] = relationship(cascade="all, delete-orphan", order_by="CartItem.dish_id")
 
 

@@ -1,5 +1,5 @@
 // The order preview, the second yes, and the cart: used by both the conversation and the cart page.
-import { DIETS, amounts, clock, itemCount, rupees, words } from "./lib.js";
+import { DIETS, SWEET_LIMITS, amounts, clock, itemCount, rupees, words } from "./lib.js";
 import { useExpired, useMenu, useStore } from "./store.js";
 import { AllergenRow, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
@@ -142,11 +142,13 @@ export function CartCard({ onReview, reviewing }) {
         })}
         <li className="total"><span>Dish total</span><span className="money big">{rupees(cart.total)}</span></li>
       </ul>
-      {(cart.max_total != null || cart.max_eta_minutes != null || cart.diet_applied !== profile?.diet) && (
+      {(cart.max_total != null || cart.max_eta_minutes != null || cart.max_sweet != null
+        || cart.diet_applied !== profile?.diet) && (
         <p className="fine">
           Limits on this order: {[
             cart.max_total != null && `up to ${rupees(cart.max_total)}`,
             cart.max_eta_minutes != null && `within ${cart.max_eta_minutes} min`,
+            cart.max_sweet != null && SWEET_LIMITS[cart.max_sweet],
             profile && cart.diet_applied !== profile.diet && DIETS[cart.diet_applied],
           ].filter(Boolean).join(", ")}
         </p>

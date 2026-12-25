@@ -58,6 +58,8 @@ class DishOut(BaseModel):
     veg_type: str
     jain_friendly: bool
     spice_level: int
+    sweet_level: int | None = None  # 0-3, judged from the name (app/taste.py)
+    tangy_level: int | None = None
     allergens: list[str]
     price: int
     prep_minutes: int
@@ -100,6 +102,9 @@ class LineOut(BaseModel):
     quantity: int
     unit_price: int
     line_total: int
+    spice_level: int | None = None  # in the cart only: "less spicy" needs something to compare with
+    sweet_level: int | None = None
+    tangy_level: int | None = None
 
 
 class CartOut(BaseModel):
@@ -112,6 +117,7 @@ class CartOut(BaseModel):
     allergens_excluded: list[str]
     max_total: int | None
     max_eta_minutes: int | None
+    max_sweet: int | None = None
     warnings: list[str]
 
 

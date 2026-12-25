@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CartCard, PreviewCard, SecondYes } from "./Order.jsx";
-import { DIETS, STATUS, capital, filters, friendly, rupees, shortId, tracked, without, words } from "./lib.js";
+import { DIETS, STATUS, SWEET_LIMITS, capital, filters, friendly, rupees, shortId, tracked, without, words } from "./lib.js";
 import { useMenu, useStore } from "./store.js";
 import { AllergenRow, CuisineArt, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
@@ -71,6 +71,7 @@ function Pick({ dish, restaurant, cart, search }) {
     profile && cart.diet_applied !== "nonveg" && (cart.diet_applied === "jain" ? "Marked Jain-friendly" : `Fits ${DIETS[cart.diet_applied].toLowerCase()}`),
     search?.cuisine && cuisine,
     search?.min_spice > 0 && `Spice ${dish.spice_level} of 5`,
+    search?.min_tangy > 0 && `Tangy ${dish.tangy_level} of 3`,
     cart.max_total != null && `${rupees(cart.total)}, within your ${rupees(cart.max_total)} limit`,
     cart.max_eta_minutes != null && `About ${cart.eta_minutes} min, within ${cart.max_eta_minutes}`,
     ...cart.allergens_excluded.filter((a) => tracked(a)).map((a) => `${capital(words(a))} not listed`),
@@ -236,6 +237,7 @@ function Limits() {
     cart.diet_applied !== profile.diet && DIETS[cart.diet_applied],
     cart.max_total != null && `Up to ${rupees(cart.max_total)}`,
     cart.max_eta_minutes != null && `Within ${cart.max_eta_minutes} min`,
+    cart.max_sweet != null && capital(SWEET_LIMITS[cart.max_sweet]),
     ...heard.map((a) => `No ${words(a)}`),
   ].filter(Boolean) : [];
   return (

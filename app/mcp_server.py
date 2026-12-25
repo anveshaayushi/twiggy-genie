@@ -86,6 +86,15 @@ def build_server() -> MCPServer:
         min_rating: Annotated[float | None, Field(ge=0, le=5, description="Lowest restaurant rating.")] = None,
         max_eta_minutes: MaxEta = None,
         min_spice: Annotated[int | None, Field(ge=0, le=5, description="Spicy means 4 or more.")] = None,
+        max_spice: Annotated[int | None, Field(
+            ge=0, le=5, description="Mild means 1 or less. For 'less spicy', one below the dish in the cart.")] = None,
+        max_sweet: Annotated[int | None, Field(ge=0, le=3, description=(
+            "Sweetness from 0 to 3, estimated from the dish name. 'Not too sweet' means 2, 'no sweets' 1."))] = None,
+        min_tangy: Annotated[int | None, Field(
+            ge=0, le=3, description="Tanginess from 0 to 3. Tangy, chatpata or khatta means 2 or more.")] = None,
+        max_tangy: Annotated[int | None, Field(ge=0, le=3, description="'Not too tangy' means 1.")] = None,
+        restaurant_id: Annotated[str | None, Field(
+            description="Look only here, e.g. to swap a dish in the cart. For example R001.")] = None,
         limit: Annotated[int, Field(ge=1, le=20)] = 8,
     ) -> SearchOut:
         """Find restaurants that can deliver to the user now, with their safe matching dishes."""
@@ -93,7 +102,8 @@ def build_server() -> MCPServer:
             return catalog.search_restaurants(
                 db, user, cuisine=cuisine, name=name, dish=dish, diet=diet, exclude_allergens=exclude_allergens,
                 max_price=max_price, min_rating=min_rating, max_eta_minutes=max_eta_minutes,
-                min_spice=min_spice, limit=limit,
+                min_spice=min_spice, max_spice=max_spice, max_sweet=max_sweet, min_tangy=min_tangy,
+                max_tangy=max_tangy, restaurant_id=restaurant_id, limit=limit,
             )
 
     @mcp.tool(annotations=READ)
