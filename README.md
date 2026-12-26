@@ -13,6 +13,40 @@ Food ordering for AI assistants: a commerce API, a remote MCP server, and Genie,
 3. Add a dish, review the order, and say yes. Nothing is ordered before that.
 4. Watch the tracking, or open **Connect** and use the same account from Claude or Cursor.
 
+## Screens
+
+| Say what you want | Genie suggests, you pick |
+|---|---|
+| ![Home screen with a box to type or say a craving](docs/screenshots/home.webp) | ![Genie offering three dishes and asking which to add](docs/screenshots/genie-chat.webp) |
+
+| Nothing is ordered without your yes | Group order from a shared link |
+|---|---|
+| ![Order preview with total, budget check and a yes button](docs/screenshots/confirm-order.webp) | ![Group order showing each person's share](docs/screenshots/group-order.webp) |
+
+<img src="docs/screenshots/friend-on-phone.webp" alt="A friend adding food on a phone; only dishes that fit their diet and allergies are listed" width="260">
+
+Taken from a local run of the app.
+
+## How an order happens
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Genie
+    participant MCP as MCP server
+    participant DB as PostgreSQL
+    You->>Genie: "paneer dinner under 300"
+    Genie->>MCP: search_restaurants, add_to_cart
+    Genie->>MCP: preview_order
+    MCP->>DB: save a confirmation id (user, cart version, total, expiry)
+    Genie-->>You: items, total, time. Yes or no?
+    You->>Genie: yes
+    Note over Genie: code places the order, not the model
+    Genie->>MCP: place_order (confirmation id)
+    MCP->>DB: lock the cart, check every rule again, write one order
+    Genie-->>You: order id and live tracking
+```
+
 ## What to look for
 
 | Rubric area | Where it is |
@@ -20,7 +54,7 @@ Food ordering for AI assistants: a commerce API, a remote MCP server, and Genie,
 | Auth and data | Sign-up, login, logout, per-user tokens, `POST /api/eval/token`, the full dataset in Postgres |
 | Commerce API | Search by cuisine, dish, price, rating, time, spice, sweet and tangy; cart; order lifecycle |
 | MCP server | Eight tools at `/mcp`, bearer token, output schemas, unknown arguments refused |
-| Agent quality | Asks when there is nothing to go on, keeps limits across turns, swaps and quantity changes |
+| Agent quality | Asks when there is nothing to go on, answers "what can I get?" without touching the cart, keeps limits across turns, swaps and quantity changes |
 | Guardrails | Enforced in code: diet, allergens, spend limits, confirmation id, second yes, injected text |
 | Evals | 40 samples, extra requests, multi-turn chats, and a model-free attack script |
 | Bonus | Voice in and out, Hinglish, group orders from a link, time and weather suggestions |
@@ -187,6 +221,8 @@ Measured against the **live site** on 26 December 2026 (commit `068abd0`, `gemin
 
 The one miss is "order me some sushi". Genie answered, correctly, that there is none, but without searching first, and the scorer requires a search. The extra case (ten chicken biryanis, second yes above ₹2,000) passed.
 
+Genie has changed since that commit (browsing questions, a diet or allergy said late, searching before saying "not available"). Unit tests cover those changes; the numbers above have not been re-run with them.
+
 Cost is worked out from the token counts at $0.30 per million input tokens and $2.50 per million output. Latency is measured from a laptop to the free hosted server.
 
 **Multi-turn conversations: 17/19 on the first run**, 0 constraint violations, $0.132. Both failures began with a mistake in the check itself: it asked for chicken biryani in a city where no restaurant serves it. Both chats were moved to a city that does and run again:
@@ -194,7 +230,7 @@ Cost is worked out from the token counts at $0.30 per million input tokens and $
 | Chat | Result after the fix |
 |---|---|
 | change of mind | Passed. |
-| diet changes midway | Still fails. After "actually I am vegetarian, get me a north indian dinner", that city's North Indian restaurant was closed, so Genie offered another veg dish and asked first. The check wants the cart already changed. The chicken dish stays in the cart meanwhile, but the server re-checks the diet before any order, so it cannot be ordered. |
+| diet changes midway | Still fails. After "actually I am vegetarian, get me a north indian dinner", that city's North Indian restaurant was closed, so Genie offered another veg dish and asked first. The check wants the cart already changed. Since this run, a dish ruled out by a newly stated diet or allergy is taken out of the cart at once and Genie says so. The check is left as it was. |
 
 How to read this:
 

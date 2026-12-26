@@ -6,7 +6,17 @@ The code, tests and docs were drafted with Claude. The design choices were discu
 
 The web design started in Google Stitch and was built in React by Claude against the real API. Claude later redesigned it as a full-width layout. The food pictures are Microsoft's Fluent Emoji 3D set (MIT licence), picked from the cuisine or dish name; they are decoration, not photos of the dishes. Parts of the design the API cannot support were left out rather than faked.
 
-_Add here, in your own words: what you checked yourself, what you changed, and what you rejected._
+## Decisions made by the author
+
+Recorded from the build sessions; the code was written with Claude.
+
+- Nothing is ordered automatically: every order waits for the user's approval, and past orders only come back as a suggestion ("your usual").
+- Voice ordering that understands a request like "something spicy, under 250, in under 20 minutes", with ratings used to choose.
+- Sweetness and tanginess limits, not only spice.
+- "Make it two" and "make it three", with a budget check every time.
+- Delivery time by straight line. Road distance was built too and left off; the README says why.
+- Group orders with a group budget and each person's own allergies.
+- A full-width redesign that keeps the original colours.
 
 ## What broke, and the fix
 
@@ -37,4 +47,4 @@ A second agent that had not seen the code being written attacked the running app
 ## Not yet verified
 
 - Claude or Cursor connected to the deployed `/mcp`.
-- The sample requests and conversations with the real model on the current code.
+- The sample requests and conversations with the real model since the last change to Genie (26 December, after the run reported in the README).
