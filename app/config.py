@@ -29,11 +29,15 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     llm_model: str = ""
+    llm_fallback_model: str = "gemini-3.1-flash-lite"  # answers while llm_model is rate limited; "" turns it off
     llm_input_usd_per_m: float = 0.0
     llm_output_usd_per_m: float = 0.0
     chat_per_user_per_hour: int = 40  # caps on messages that reach the model
     chat_per_day: int = 500  # all accounts together
     mcp_url: str = ""  # where Genie finds the MCP server; default is this same process
+
+    keep_awake: bool = True  # with render_external_url: request our own /healthz so a free service stays up
+    render_external_url: str = ""  # set by Render itself; empty everywhere else
 
     # Suggestions use the weather when they can get it (Open-Meteo, no key)
     weather_enabled: bool = True

@@ -1,5 +1,6 @@
 """One process serves everything: REST (/api), MCP (/mcp), Genie (/api/chat) and the web UI."""
 
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from app.agent import router as agent_router
 from app.agent.llm import OpenAICompatModel
 from app.config import get_settings
 from app.errors import BAD_INPUT, DomainError
+from app.keep_awake import keep_awake
 from app.mcp_server import McpGate, build_server, transport_security
 from app.seed import seed
 
@@ -33,13 +35,21 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         seed()
+        settings = get_settings()
+        url = settings.render_external_url
+        ping = asyncio.create_task(keep_awake(url)) if url and settings.keep_awake else None
         async with mcp.session_manager.run():
             yield
+        if ping:
+            ping.cancel()
 
     app = FastAPI(title="Twiggy Commerce API", lifespan=lifespan)
     settings = get_settings()
     configured = settings.llm_api_key and settings.llm_model
-    app.state.model = (OpenAICompatModel(settings.llm_api_key, settings.llm_base_url, settings.llm_model)
+    fallback = settings.llm_fallback_model  # the default is a Gemini model: no use with another provider
+    if "googleapis.com" not in settings.llm_base_url and "llm_fallback_model" not in settings.model_fields_set:
+        fallback = ""
+    app.state.model = (OpenAICompatModel(settings.llm_api_key, settings.llm_base_url, settings.llm_model, fallback)
                        if configured else None)
 
     @app.exception_handler(DomainError)

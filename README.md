@@ -2,7 +2,7 @@
 
 Food ordering for AI assistants: a commerce API, a remote MCP server, and Genie, a web agent that uses the same MCP tools.
 
-- **Live app:** https://twiggy-genie-p72j.onrender.com (free hosting: the first visit after a quiet spell takes about a minute)
+- **Live app:** https://twiggy-genie-p72j.onrender.com (free hosting: just after a deploy or restart, the first visit can take about a minute)
 - **MCP endpoint:** `https://twiggy-genie-p72j.onrender.com/mcp` (Streamable HTTP, bearer token per user)
 - **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
@@ -165,7 +165,8 @@ pytest
 4. Run one instance: the per-user chat lock, chat limits and token rate limit live in memory.
    `CHAT_PER_USER_PER_HOUR` (40) and `CHAT_PER_DAY` (500) cap the messages that reach the model.
 5. `LLM_INPUT_USD_PER_M=0.30` and `LLM_OUTPUT_USD_PER_M=2.50` (in [render.yaml](render.yaml)) are the paid-tier [list prices](https://ai.google.dev/gemini-api/docs/pricing) checked on 26 December 2026. The app uses them to show an estimated cost. On the free tier the real charge is zero. Without them no cost is shown.
-6. Free services sleep after 15 minutes idle and take about a minute to wake. Ping `/healthz` every 10 minutes from a cron service, or use a paid instance.
+6. Free services sleep after 15 minutes idle and take about a minute to wake. On Render the app requests its own `/healthz` every 10 minutes to stay up. That uses about 744 of the plan's 750 free hours a month, shared with any other free service in the workspace; `KEEP_AWAKE=false` turns it off.
+7. While `LLM_MODEL` is at its rate limit, Genie answers with `LLM_FALLBACK_MODEL` (`gemini-3.1-flash-lite`). Free quotas are counted per model. Every safety rule is enforced by the server, so the backup model cannot place an order the first one would have been refused.
 
 ## Evals
 

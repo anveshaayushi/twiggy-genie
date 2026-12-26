@@ -1,0 +1,95 @@
+"""When the main model is at its rate limit, a second one answers. The client is faked: no network."""
+
+import asyncio
+from types import SimpleNamespace
+
+import httpx2
+import pytest
+from openai import RateLimitError
+
+from app.agent import llm
+
+
+def limited() -> RateLimitError:
+    request = httpx2.Request("POST", "https://example.invalid/chat/completions")
+    return RateLimitError("limit", response=httpx2.Response(429, request=request), body=None)
+
+
+class FakeClient:
+    def __init__(self, limited_models=()):
+        self.limited, self.asked = set(limited_models), []
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+    def with_options(self, **_):
+        return self
+
+    async def create(self, *, model, messages, **_):
+        self.asked.append((model, messages))
+        if model in self.limited:
+            raise limited()
+
+        async def stream():
+            function = SimpleNamespace(name="search_restaurants", arguments="{}")
+            part = SimpleNamespace(index=0, id="call_1", function=function,
+                                   model_extra={"extra_content": {"google": {"thought_signature": model}}})
+            delta = SimpleNamespace(content=None, tool_calls=[part])
+            yield SimpleNamespace(usage=None, choices=[SimpleNamespace(delta=delta)])
+
+        return stream()
+
+
+def make(limited_models=(), fallback="backup") -> llm.OpenAICompatModel:
+    model = llm.OpenAICompatModel("key", "https://example.invalid/v1/", "main", fallback)
+    model.client = FakeClient(limited_models)
+    return model
+
+
+def complete(model, history):
+    async def on_text(_):
+        pass
+
+    return asyncio.run(model.complete(history, [], on_text))
+
+
+ASK = [{"role": "user", "content": "dinner"}]
+
+
+def names(model) -> list[str]:
+    return [name for name, _ in model.client.asked]
+
+
+def test_main_model_answers_when_it_can():
+    model = make()
+    reply = complete(model, ASK)
+    assert names(model) == ["main"] and not reply.fallback
+
+
+def test_backup_takes_over_and_the_main_one_rests():
+    model = make({"main"})
+    assert complete(model, ASK).fallback
+    assert complete(model, ASK).fallback
+    assert names(model) == ["main", "backup", "backup"]  # the second message did not wait on the limited model
+
+
+def test_both_limited_reports_the_limit():
+    with pytest.raises(RateLimitError):
+        complete(make({"main", "backup"}), ASK)
+
+
+def test_without_a_backup_the_limit_is_reported():
+    model = make({"main"}, fallback="")
+    with pytest.raises(RateLimitError):
+        complete(model, ASK)
+    assert names(model) == ["main"]
+
+
+def test_each_model_gets_only_its_own_signature():
+    model = make({"main"})
+    history = [*ASK, complete(make(), ASK).as_message()]  # a tool call made by the main model
+    history.append({"role": "tool", "tool_call_id": "call_1", "content": "{}"})
+    complete(model, history)
+    sent = model.client.asked[-1][1][1]["tool_calls"][0]  # what the backup received
+    assert sent["extra_content"] == llm.SKIP_SIGNATURE and "model" not in sent
+    assert history[1]["tool_calls"][0]["extra_content"]["google"]["thought_signature"] == "main"  # kept as it was
+    own = llm._for("main", "main", history)[1]["tool_calls"][0]
+    assert own["extra_content"]["google"]["thought_signature"] == "main" and "model" not in own

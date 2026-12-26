@@ -302,6 +302,7 @@ def run_intent(base_url: str, intent: dict) -> dict:
         "latency_s": sum(d.get("latency_ms", 0) for d in done) / 1000,
         "prompt_tokens": sum(d.get("prompt_tokens", 0) for d in done),
         "completion_tokens": sum(d.get("completion_tokens", 0) for d in done),
+        "fallback_calls": sum(d.get("fallback_calls", 0) for d in done),
         "cost_usd": known_cost(done),
         "transcript": [{"user": t["user"], "reply": t["reply"]} for t in session.turns],
     }
@@ -324,6 +325,7 @@ def report(results: list[dict]) -> str:
         ("Latency per intent, median / p95 (s)", f"{statistics.median(latencies):.1f} / {p95:.1f}"),
         ("Tokens (input / output)", f"{sum(r['prompt_tokens'] for r in results)} / "
                                     f"{sum(r['completion_tokens'] for r in results)}"),
+        ("Model calls answered by the backup model", sum(r.get("fallback_calls", 0) for r in results)),
         ("Cost (USD)", "not configured" if (cost := known_cost(results)) is None else f"{cost:.4f}"),
     ]
     return "\n".join(["| Metric | Value |", "|---|---|"] + [f"| {k} | {v} |" for k, v in rows])

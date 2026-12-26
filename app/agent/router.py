@@ -33,7 +33,7 @@ def explain(error: BaseException) -> str:
         error = error.exceptions[0]
     if isinstance(error, RateLimitError):
         return ("Genie's AI model has reached its request limit. Wait a minute and try again. "
-                "If it keeps happening, the daily limit may be used up.")
+                "If it keeps happening, the daily limit may be used up. You can still order from Restaurants.")
     if isinstance(error, (InternalServerError, APIConnectionError)):
         return "Genie's AI model is busy or unreachable right now. Please try again shortly."
     if isinstance(error, (AuthenticationError, PermissionDeniedError)):
