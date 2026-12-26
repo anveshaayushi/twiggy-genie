@@ -482,12 +482,16 @@ def _which(items: list[dict]) -> str:
 
 
 async def _set_quantity(mcp: Client, item: dict, count: int, history: list[dict], emit: Emit) -> dict | None:
-    """Set the only dish in the cart to `count`, within the limits in force. The cart is untouched if it cannot."""
+    """Set the only dish in the cart to `count`, within the limits in force. A refused change leaves the cart as is."""
     dish_id = item["dish_id"]
     ok, data, _ = await _call(mcp, "add_to_cart", {"dish_id": dish_id, "quantity": count, "set_quantity": True}, emit)
     if ok:
         ok, data, _ = await _call(mcp, "preview_order", {}, emit)
-    if ok:
+        if not ok:  # the number did change, so saying the cart was left alone would be wrong
+            await _say(history, f"Your cart now has {count} x {item['name']}, but I couldn't get the order ready to "
+                                f"confirm. {data.get('message', 'Please ask me to review it again.')} "
+                                "Nothing was ordered.", emit)
+            return None
         heads_up = await asyncio.to_thread(_heads_up, history, data)
         await _show(data, emit, heads_up)
         await _say(history, _question(data, heads_up, history[_last_user(history)]["content"]), emit)

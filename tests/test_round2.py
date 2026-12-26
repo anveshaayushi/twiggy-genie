@@ -351,6 +351,26 @@ def test_an_edit_that_breaks_the_limit_leaves_nothing_to_say_yes_to(talk):
     assert talk.orders() == [] and cart_of(talk)["items"][0]["quantity"] == 1
 
 
+def test_a_failed_review_after_a_change_says_the_cart_did_change(talk, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    prepare(talk.model)
+    talk("get me dinner")
+
+    def down(*args, **kwargs):
+        raise OperationalError("select", {}, Exception("connection lost"))
+
+    monkeypatch.setattr(orders, "preview_order", down)
+    events = talk("make it two")
+    assert cart_of(talk)["items"][0]["quantity"] == 2
+    assert "Your cart now has 2 x" in text(events) and "left your cart" not in text(events)
+    assert not of(events, "preview")
+    monkeypatch.undo()
+    talk.model.replies = [Reply(content="Shall I review it again?")]
+    talk("yes")
+    assert talk.orders() == []
+
+
 def test_a_database_failure_places_nothing_and_says_so(talk, monkeypatch):
     from sqlalchemy.exc import OperationalError
 
