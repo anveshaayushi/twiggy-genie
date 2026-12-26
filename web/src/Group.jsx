@@ -188,6 +188,9 @@ export function GroupRoom({ code, token, onPlaced }) {
         ))}
         <li className="total"><span>Total</span><span className="money big">{rupees(group.total)}</span></li>
       </ul>
+      {open && group.budget != null && (group.total <= group.budget
+        ? <p className="meta">{rupees(group.budget - group.total)} left of the {rupees(group.budget)} group budget.</p>
+        : <Notice kind="warn">{rupees(group.total - group.budget)} over the {rupees(group.budget)} group budget.{!group.is_host && " The host will be asked to confirm again."}</Notice>)}
       {open && group.eta_minutes != null && <p className="meta">About {group.eta_minutes} min once ordered.</p>}
       {open && !group.is_host && <p className="fine">{group.host_name} places the order. You can change your food until then.</p>}
     </section>
@@ -241,6 +244,7 @@ export function GroupRoom({ code, token, onPlaced }) {
           </div>
           <div className="stackcol" ref={summary}>
             {everyone}
+            {group.is_host && <Budget value={group.budget} busy={busy} onSave={(budget) => change(() => call("/budget", { method: "PUT", body: { budget } }))} />}
             {group.is_host && <Checkout group={group} call={call} refresh={refresh} onPlaced={onPlaced} />}
             {group.is_host && <button className="link red" disabled={busy} onClick={() => setLeaving({})}>Cancel this group order</button>}
           </div>
@@ -248,7 +252,7 @@ export function GroupRoom({ code, token, onPlaced }) {
       )}
       {open && (
         <div className={`cartbar groupbar ${token ? "" : "alone"}`}>
-          <div><b>Group total {rupees(group.total)}</b><span className="fine">{group.joined} {group.joined === 1 ? "person" : "people"} • not ordered yet</span></div>
+          <div><b>Group total {rupees(group.total)}{group.budget != null && ` of ${rupees(group.budget)}`}</b><span className="fine">{group.joined} {group.joined === 1 ? "person" : "people"} • not ordered yet</span></div>
           <button className="btn orange" onClick={() => summary.current?.scrollIntoView({ behavior: "smooth" })}>{group.is_host ? "Review order" : "See everyone’s"}</button>
         </div>
       )}
@@ -314,6 +318,22 @@ function Join({ code, token, group, onJoin }) {
   );
 }
 
+// ---------------------------------------------------------------- Group budget (host)
+
+function Budget({ value, busy, onSave }) {
+  const [text, setText] = useState(value ?? "");
+  useEffect(() => { setText(value ?? ""); }, [value]);
+  const next = text === "" ? null : Number(text);
+  return (
+    <form className="card" onSubmit={(e) => { e.preventDefault(); onSave(next); }}>
+      <label className="field">Group budget in ₹ (optional)
+        <input type="number" inputMode="numeric" min="1" step="1" max="1000000" value={text} placeholder="For example 1500" onChange={(e) => setText(e.target.value)} /></label>
+      <button className="btn small" disabled={busy || next === value}>{next === null && value != null ? "Remove budget" : "Set budget"}</button>
+      <p className="fine">Everyone sees what is left. Going over is allowed, but you are asked to confirm twice.</p>
+    </form>
+  );
+}
+
 // ---------------------------------------------------------------- Checkout (host)
 
 function Checkout({ group, call, refresh, onPlaced }) {
@@ -359,7 +379,7 @@ function Checkout({ group, call, refresh, onPlaced }) {
     return (
       <>
         {problem && <Notice kind="error" title="Not placed.">{problem}</Notice>}
-        {stale && <Notice kind="warn" title="Someone changed the order.">Review it again before placing it.</Notice>}
+        {stale && <Notice kind="warn" title="The order or budget changed.">Review it again before placing it.</Notice>}
         <button className="btn orange" disabled={busy || !group.total} onClick={review}>{busy ? "Checking everyone’s food…" : "Review group order"}</button>
       </>
     );
@@ -381,7 +401,7 @@ function Checkout({ group, call, refresh, onPlaced }) {
         ))}
         <li className="total"><span>Total</span><span className="money big">{rupees(preview.total)}</span></li>
       </ul>
-      {preview.budget != null && preview.total <= preview.budget && <p className="fine">Budget check: within your {rupees(preview.budget)} budget, {rupees(preview.budget - preview.total)} left.</p>}
+      {preview.budget != null && preview.total <= preview.budget && <p className="fine">Budget check: within {group.budget != null ? "the group" : "your"} budget of {rupees(preview.budget)}, {rupees(preview.budget - preview.total)} left.</p>}
       <p className="meta">{preview.delivery_address} • about {preview.eta_minutes} min • valid until {clock(preview.expires_at)}</p>
       <Disclaimer />
       <div className="actions">

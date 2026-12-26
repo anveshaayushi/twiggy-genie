@@ -20,7 +20,7 @@ After a user has ordered, the Genie page offers what they order most ("Your usua
 
 ## Group orders
 
-Open **Group** (or "Order with friends" on a restaurant's menu), pick a restaurant and share the link. Friends need no account: they give a name, their diet and their allergies, and add their own dishes. Each person's diet and allergies apply to their own food. Everyone sees the shares and the total update. Only the host can place the order: one review, one yes (and the second yes over budget or above ₹2,000), one delivery to the host's address. If anyone changes their food after the host reviews it, that yes no longer works and the host reviews again.
+Open **Group** (or "Order with friends" on a restaurant's menu), pick a restaurant and share the link. Friends need no account: they give a name, their diet and their allergies, and add their own dishes. Each person's diet and allergies apply to their own food. Everyone sees the shares and the total update. Only the host can place the order: one review, one yes (and the second yes over budget or above ₹2,000), one delivery to the host's address. If anyone changes their food after the host reviews it, that yes no longer works and the host reviews again. The host can also set a group budget: everyone sees what is left, and going over it costs a second yes. Without one, the host's own budget applies to the whole total.
 
 The link holds up to 10 people for 3 hours, and the host can remove a person or cancel. To try it alone, open the link in a private window. Group orders are a web feature: Genie and the MCP tools are unchanged by them. Each person's share is shown; collecting the money is outside this app.
 

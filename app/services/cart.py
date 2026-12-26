@@ -55,11 +55,11 @@ def totals(user: UserCtx, lines: list[tuple[Dish, int]]) -> tuple[int, int | Non
     return total, catalog.eta_for(user, lines[0][0].restaurant, prep)
 
 
-def second_yes_reasons(user: UserCtx, total: int, allergens: list[str]) -> list[str]:
+def second_yes_reasons(user: UserCtx, total: int, allergens: list[str], budget_name: str = "your budget") -> list[str]:
     """Why this order needs the user to say yes a second time."""
     reasons = []
     if user.budget is not None and total > user.budget:
-        reasons.append(f"Total ₹{total} is over your budget of ₹{user.budget}.")
+        reasons.append(f"Total ₹{total} is over {budget_name} of ₹{user.budget}.")
     if total > get_settings().high_value_limit:
         reasons.append(f"Total ₹{total} is above ₹{get_settings().high_value_limit}.")
     if unknown := rules.unlisted(allergens):

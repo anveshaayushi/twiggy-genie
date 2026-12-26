@@ -173,6 +173,48 @@ def test_above_2000_needs_a_second_yes(web):
     assert len(table.orders()) == 1
 
 
+def set_budget(table, budget, who=None):
+    return table.web.put(f"{table.url}/budget", json={"budget": budget}, headers=who or table.host)
+
+
+def test_the_group_budget_takes_the_place_of_the_hosts_own(web):
+    table = Table(web, budget=1)  # their own budget would stop any order
+    ravi = table.friend()
+    table.add(ravi, table.veg)
+    assert set_budget(table, 1500).json()["budget"] == 1500
+    assert web.get(table.url, headers=ravi).json()["budget"] == 1500
+    assert web.get(table.url).json()["budget"] is None  # not for someone who only has the link
+    seen = table.review().json()
+    assert seen["budget"] == 1500 and not seen["requires_extra_confirmation"]
+    assert table.pay(seen["confirmation_id"]).status_code == 200
+
+
+def test_going_over_the_group_budget_needs_a_second_yes(web):
+    table = Table(web)
+    table.add(table.friend(), table.meat, 3)
+    set_budget(table, table.meat.price)
+    seen = table.review().json()
+    assert "over the group budget" in seen["extra_confirmation_reasons"][0]
+    first = table.pay(seen["confirmation_id"])
+    assert first.json()["error"] == "extra_confirmation_required" and table.orders() == []
+    assert table.pay(seen["confirmation_id"], override_code=first.json()["override_code"]).status_code == 200
+
+
+def test_only_the_host_sets_the_budget_and_changing_it_voids_the_yes(web):
+    table = Table(web, budget=1)
+    ravi = table.friend()
+    table.add(ravi, table.veg)
+    assert set_budget(table, 100, who=ravi).status_code == 401  # a friend's pass is not a sign-in
+    other = bearer(account(web))
+    assert set_budget(table, 100, who=other).status_code == 403
+    assert set_budget(table, 0).status_code == 422
+    set_budget(table, 5000)
+    seen = table.review().json()
+    assert set_budget(table, None).json()["budget"] is None  # back to the host's own budget
+    assert table.pay(seen["confirmation_id"]).json()["error"] == "group_changed"
+    assert "over your budget" in table.review().json()["extra_confirmation_reasons"][0]
+
+
 def test_confirmation_ids_cannot_be_crossed_over(web):
     table = Table(web)
     table.add(table.host, table.veg)

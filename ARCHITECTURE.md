@@ -34,6 +34,7 @@ A group order is its own set of rows beside the cart, so ordering alone did not 
 - Joining returns a token that can change that person's own dishes in that group and nothing else. Only the host's account can preview or place.
 - Each person's diet and allergies are checked when they add a dish, and everyone's again at preview and at place. The host's are read live, so an allergy told to Genie after the group began still counts.
 - Every change to the food takes a row lock and bumps the group's version. A preview records the version it saw, so a friend's late change voids the host's yes even when the total stays the same.
+- A group budget, if set, takes the place of the host's own budget for that order. Changing it bumps the version, so an earlier yes no longer counts.
 - A group confirmation carries cart version -1, so `place_order` can never spend it, and a cart's confirmation cannot place a group.
 
 ## Ask or act

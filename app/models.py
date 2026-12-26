@@ -153,6 +153,7 @@ class GroupOrder(Base):
     restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
     version: Mapped[int] = mapped_column(default=0)  # bumps when the food changes; the host's confirmation pins it
     expires_at: Mapped[datetime]
+    budget: Mapped[int | None]  # set by the host for this order, in place of their own budget
     cancelled_at: Mapped[datetime | None]
     order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id"))
     members: Mapped[list["GroupMember"]] = relationship(cascade="all, delete-orphan",

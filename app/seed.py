@@ -16,6 +16,7 @@ def seed() -> None:
     with session_scope() as db:
         # create_all does not add columns to a table that is already there.
         db.execute(text("ALTER TABLE carts ADD COLUMN IF NOT EXISTS max_sweet INTEGER"))
+        db.execute(text("ALTER TABLE group_orders ADD COLUMN IF NOT EXISTS budget INTEGER"))
         if db.scalar(select(func.count()).select_from(Restaurant)):
             return
         for row in json.loads((DATA_DIR / "restaurants.json").read_text()):

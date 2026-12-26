@@ -183,6 +183,7 @@ class GroupOut(BaseModel):
     order_id: str | None = None  # the host only
     order_status: str | None = None
     unavailable_reason: str | None = None
+    budget: int | None = None  # the group budget, seen by those who joined
 
 
 class GroupSummaryOut(BaseModel):

@@ -9,7 +9,15 @@ from pydantic import BaseModel, Field, field_validator
 from app import rules
 from app.api import Me, Place, Strict, _bearer
 from app.db import session_scope
-from app.schemas import Diet, DishOut, GroupOut, GroupPreviewOut, GroupSummaryOut, OrderOut
+from app.schemas import (
+    MAX_RUPEES,
+    Diet,
+    DishOut,
+    GroupOut,
+    GroupPreviewOut,
+    GroupSummaryOut,
+    OrderOut,
+)
 from app.services import groups, users
 
 router = APIRouter(prefix="/api/groups")
@@ -61,6 +69,10 @@ class SetItem(Strict):
     quantity: int = Field(ge=0, le=groups.MAX_EACH)
 
 
+class SetBudget(Strict):
+    budget: int | None = Field(ge=1, le=MAX_RUPEES)  # null removes it
+
+
 @router.post("", response_model=GroupOut)
 def create(body: Create, user: Me):
     with session_scope() as db:
@@ -96,6 +108,12 @@ def menu(code: str, user: Anyone, member: Pass = None):
 def set_item(code: str, body: SetItem, user: Anyone, member: Pass = None):
     with session_scope() as db:
         return groups.set_item(db, code, user, member, body.dish_id, body.quantity)
+
+
+@router.put("/{code}/budget", response_model=GroupOut)
+def set_budget(code: str, body: SetBudget, user: Me):
+    with session_scope() as db:
+        return groups.set_budget(db, user, code, body.budget)
 
 
 @router.delete("/{code}/members/{member_id}", response_model=GroupOut)

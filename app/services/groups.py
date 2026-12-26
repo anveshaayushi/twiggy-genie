@@ -6,6 +6,7 @@ confirmation id and, when needed, a second yes.
 """
 
 import secrets
+from dataclasses import replace
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -110,7 +111,7 @@ def _out(db: Session, group: GroupOrder, you: GroupMember | None) -> GroupOut:
     )
     if not you:  # the link alone shows who is hosting and where from, nothing more
         return out
-    out.you, out.is_host = you.id, you.is_host
+    out.you, out.is_host, out.budget = you.id, you.is_host, group.budget
     out.members = [_member_out(m) for m in group.members]
     out.total, out.eta_minutes = cart_service.totals(host, _merged(group))
     if group.order_id:
@@ -247,6 +248,25 @@ def _check(db: Session, group: GroupOrder, host: UserCtx) -> tuple[list[tuple[Di
     return lines, total, eta, sorted(allergies)
 
 
+def _yes_reasons(group: GroupOrder, host: UserCtx, total: int, allergies: list[str]) -> list[str]:
+    """A group budget, if the host set one, takes the place of their own budget for this order."""
+    if group.budget is None:
+        return cart_service.second_yes_reasons(host, total, allergies)
+    return cart_service.second_yes_reasons(replace(host, budget=group.budget), total, allergies, "the group budget")
+
+
+def set_budget(db: Session, user: UserCtx, code: str, budget: int | None) -> GroupOut:
+    """Going over is allowed, but it costs the host a second yes. None removes the group budget."""
+    group = _find(db, code, lock=True)
+    _require_host(group, user)
+    _require_open(group)
+    if budget != group.budget:
+        group.budget = budget
+        group.version += 1  # a yes given under the old budget no longer counts
+        db.flush()
+    return _out(db, group, _who(group, user, None))
+
+
 def preview(db: Session, user: UserCtx, code: str) -> GroupPreviewOut:
     group = _find(db, code, lock=True)
     _require_host(group, user)
@@ -259,11 +279,12 @@ def preview(db: Session, user: UserCtx, code: str) -> GroupPreviewOut:
     db.add(confirmation)
     db.flush()
     db.add(GroupPreview(confirmation_id=confirmation.id, group_code=group.code, version=group.version))
-    reasons = cart_service.second_yes_reasons(user, total, allergies)
+    reasons = _yes_reasons(group, user, total, allergies)
     return GroupPreviewOut(
         confirmation_id=confirmation.id, expires_at=confirmation.expires_at, version=group.version,
         restaurant_name=db.get(Restaurant, group.restaurant_id).name,
-        members=[_member_out(m) for m in group.members if m.items], total=total, eta_minutes=eta, budget=user.budget,
+        members=[_member_out(m) for m in group.members if m.items], total=total, eta_minutes=eta,
+        budget=user.budget if group.budget is None else group.budget,
         delivery_address=user.address, requires_extra_confirmation=bool(reasons), extra_confirmation_reasons=reasons,
     )
 
@@ -287,8 +308,7 @@ def place(db: Session, user: UserCtx, code: str, confirmation_id: str, override_
     lines, total, eta, allergies = _check(db, group, user)  # things may have changed since the preview
     if total != confirmation.total:
         raise changed
-    orders.require_second_yes(db, confirmation, cart_service.second_yes_reasons(user, total, allergies),
-                              override_code)
+    orders.require_second_yes(db, confirmation, _yes_reasons(group, user, total, allergies), override_code)
     order = orders.record_order(db, user, confirmation, group.restaurant_id, total, eta, lines)
     group.order_id = order.id
     return orders.order_out(order)
