@@ -389,7 +389,7 @@ function Usual() {
 }
 
 function Home() {
-  const { profile, cuisines, chat } = useStore();
+  const { profile, cuisines, opensAt, chat } = useStore();
   const ideas = ["Something spicy under ₹300 in 45 minutes",
     cuisines.includes("North Indian") ? "Chole bhature for two" : "Biryani for two",
     cuisines.includes("Desserts") ? "A dessert under ₹150" : "Something light and healthy"];
@@ -397,6 +397,11 @@ function Home() {
     <main className="page home">
       <h1>Tell Genie what you’re craving{profile ? ` in ${profile.city}` : ""}.</h1>
       <p className="lead">Describe a craving, spice level or time limit. Genie searches menus, fills your cart, and waits for your clear yes before ordering anything.</p>
+      {opensAt && profile && (
+        <Notice kind="warn" title={`Restaurants in ${profile.city} are closed right now`}>
+          Ordering starts again at {opensAt} IST.
+        </Notice>
+      )}
       <Composer big />
       <Usual />
       {profile && (

@@ -291,6 +291,15 @@ def within_hours(open_hours: str, now: datetime) -> bool:
     return current >= opens or current < closes
 
 
+def next_opening(open_hours: list[str], now: datetime) -> str | None:
+    """The next opening time, "HH:MM" in IST, among restaurants that are all closed right now."""
+    local = now.astimezone(IST)
+    minute = local.hour * 60 + local.minute
+    starts = {time.fromisoformat(hours.split("-")[0]) for hours in open_hours}
+    first = min(starts, key=lambda t: (t.hour * 60 + t.minute - minute) % 1440, default=None)
+    return first.strftime("%H:%M") if first else None
+
+
 _CUE = (r"\b(under|below|within|less than|not more than|no more than|at most|up ?to|max(?:imum)?(?: of)?"
         r"|budget(?: of| is)?)")
 _CURRENCY = r"(?:₹|rs\.?|inr|rupees?)"

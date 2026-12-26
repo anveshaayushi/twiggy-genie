@@ -99,3 +99,15 @@ def test_limits_in_a_spoken_request_are_read(heard):
 ])
 def test_a_new_time_limit_is_read_only_from_clear_agreement(message, minutes):
     assert rules.new_time_cap(message) == minutes
+
+
+def test_next_opening_is_the_soonest_one_after_now():
+    hours = ["18:00-02:00", "10:00-23:00"]
+
+    def ist(h, m=0):
+        return datetime(2026, 12, 26, h, m, tzinfo=rules.IST)
+
+    assert rules.next_opening(hours, ist(3)) == "10:00"
+    assert rules.next_opening(hours, ist(12)) == "18:00"
+    assert rules.next_opening(hours, ist(23, 30)) == "10:00"  # tomorrow
+    assert rules.next_opening([], ist(3)) is None

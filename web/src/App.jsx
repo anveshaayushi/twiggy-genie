@@ -45,6 +45,7 @@ function Shell({ token, signOut }) {
   const [cart, setCart] = useState(null);
   const [orders, setOrders] = useState(null);
   const [cuisines, setCuisines] = useState([]);
+  const [opensAt, setOpensAt] = useState(null); // set while everything is closed
   const [changing, setChanging] = useState(false);
   const [toast, setToast] = useState(null);
   const [replacing, setReplacing] = useState(null);
@@ -73,7 +74,10 @@ function Shell({ token, signOut }) {
   useEffect(() => { call("/api/profile").then(setProfile).catch(() => {}); refreshCart(); refreshOrders(); }, []);
   // Which cuisines this user can really order: used for suggestions, so none of them leads nowhere.
   useEffect(() => {
-    if (profile) call("/api/restaurants?limit=20").then((s) => setCuisines([...new Set(s.restaurants.map((r) => r.cuisine))])).catch(() => {});
+    if (profile) call("/api/restaurants?limit=20").then((s) => {
+      setCuisines([...new Set(s.restaurants.map((r) => r.cuisine))]);
+      setOpensAt(s.opens_at);
+    }).catch(() => {});
   }, [profile]);
   useEffect(() => {
     if (!toast) return;
@@ -137,7 +141,7 @@ function Shell({ token, signOut }) {
   }
 
   const value = {
-    token, profile, cart, orders, cuisines, chat, changing, call, go, menuOf, signOut,
+    token, profile, cart, orders, cuisines, opensAt, chat, changing, call, go, menuOf, signOut,
     changeCart, emptyCart, newChat, saveProfile, placed, refreshCart, refreshOrders, updateOrder,
     rev, revNow: () => count.current,
   };

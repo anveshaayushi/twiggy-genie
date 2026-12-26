@@ -89,6 +89,7 @@ class SearchOut(BaseModel):
     allergens_excluded: list[str]
     restaurants: list[RestaurantOut]
     note: str | None = None
+    opens_at: str | None = None  # set when every matching restaurant is outside its hours: next opening, IST
 
 
 class MenuOut(BaseModel):

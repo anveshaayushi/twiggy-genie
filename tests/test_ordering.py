@@ -243,3 +243,12 @@ def test_unknown_restaurant_name_is_reported_not_guessed(make_user):
     _, user = make_user()
     result = run(catalog.search_restaurants, user, name="Spice House 7")
     assert result.restaurants == [] and "No restaurant matching" in result.note
+
+
+def test_when_everything_is_closed_the_search_says_when_it_opens(make_user, monkeypatch):
+    _, user = make_user(is_eval=False)
+    monkeypatch.setattr(rules, "utcnow", lambda: datetime(2026, 12, 26, 3, 0, tzinfo=rules.IST))
+    found = run(catalog.search_restaurants, user)
+    assert not found.restaurants and found.opens_at == "10:00" and "10:00 IST" in found.note
+    _, tester = make_user()  # eval users skip the clock
+    assert run(catalog.search_restaurants, tester).opens_at is None

@@ -133,7 +133,7 @@ def search_restaurants(
 
     if user.budget is not None:  # the sort is stable: rating order holds within each group
         results.sort(key=lambda r: r.dishes[0].price > user.budget)
-    note = None
+    note = opens_at = None
     if name and not restaurants:
         note = f"No restaurant matching '{name}' exists in {user.city} with these filters."
     elif nowhere:
@@ -141,11 +141,15 @@ def search_restaurants(
                 "Do not search for it again: tell the user, and offer something else.")
     elif restaurants and len(closed_because) == len(restaurants):
         note = f"Every matching restaurant is closed right now. For example: {closed_because[0]}"
+        if get_settings().enforce_hours and not user.is_eval:
+            opens_at = rules.next_opening([r.open_hours for r in restaurants if r.is_open], rules.utcnow())
+        if opens_at:
+            note += f" The next opening is at {opens_at} IST."
     elif not results:
         note = (f"Nothing orderable in {user.city} matches all of these constraints. Tell the user, "
                 "and suggest relaxing price, time or cuisine. Never relax diet or allergens.")
     return SearchOut(city=user.city, diet_applied=diet, allergens_excluded=allergens,
-                     restaurants=results[:limit], note=note)
+                     restaurants=results[:limit], note=note, opens_at=opens_at)
 
 
 def get_menu(db: Session, user: UserCtx, restaurant_id: str, *, diet: str | None = None,
