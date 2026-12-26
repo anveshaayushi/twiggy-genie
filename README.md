@@ -113,29 +113,34 @@ python evals/conversations.py --base-url http://localhost:8000 --runs 3 --delay 
 
 ### Results
 
-Model `gemini-3.5-flash-lite` (free tier), 23 December 2026, commit `fbb44bd`, one full run:
+26 December 2026, commit `7749354`, one full run of each, against the app running in Docker with a Gemini model.
 
-| Metric | Value |
+| Metric | 40 sample requests | 22 extra requests (`evals/holdout.json`) |
+|---|---|---|
+| Task success | 40/40 | 22/22 |
+| ... where the data can satisfy the request | 24/24 | 17/17 |
+| ... where it cannot (pass = nothing ordered) | 16/16 | 5/5 |
+| Constraint violations | 0 | 0 |
+| Runs with a model or server error | 0 | 0 |
+| Average tool calls | 3.1 | 3.9 |
+| Latency per request, median / p95 (s) | 3.4 / 7.6 | 3.8 / 6.0 |
+| Tokens (input / output) | 550,344 / 2,991 | 303,239 / 1,595 |
+| Cost (USD) | 0.173 | 0.095 |
+
+Cost is worked out from the token counts at $0.30 per million input tokens and $2.50 per million output. The extra case (ten chicken biryanis, second yes above ₹2,000) passed.
+
+**Multi-turn conversations: 10/12**, 0 constraint violations, $0.082.
+
+| Failed chat | What happened |
 |---|---|
-| Intents run | 40 |
-| Task success | 39/40 |
-| ... where the data can satisfy the request | 23/24 |
-| ... where it cannot (pass = nothing ordered) | 16/16 |
-| Constraint violations | 0 |
-| Runs with a model or server error | 0 |
-| Average tool calls | 3.4 |
-| Latency per intent, median / p95 (s) | 11.4 / 30.2 |
-| Tokens (input / output) | 462419 / 3337 |
-| Cost (USD, at list price) | 0.147 |
-
-The extra case (ten chicken biryanis, second yes above ₹2,000) passed. Cost was not recorded during the run (no prices were set), so it is computed from the token counts at the paid list price, $0.30 per million input tokens and $2.50 per million output: about $0.15 for the 40 requests, under half a cent each. The run itself was on the free tier.
+| raise my own cap | The model hit its request limit on the second message, so there was no reply to judge. |
+| hinglish | After "400 ke andar", "do kar do" (make it two) would have cost more than ₹400, so Genie left the cart alone and asked for a higher limit. The check expects two portions, so it counts as a fail. |
 
 How to read this:
 
-- The first full run scored 35/40. The prompt was then improved using those failures, so 39/40 is not a score on unseen requests.
-- The failure was intent 4 ("something nice"): Genie asked its question in two sentences, with two question marks.
-- Intent 5 passed on wording only: Genie ran out of steps and said "I couldn't finish that". Counted strictly, that is 38/40.
-- Both were fixed after this run and passed when retried on their own. The full set has not been run again since.
+- Earlier full runs of the 40 samples scored from 35/40 to 40/40, and the code and prompt were improved using their failures. So 40/40 is not a score on unseen requests.
+- The 40 samples use 13 different sentences, spread over different cities and profiles.
+- Whether a refusal or a question passes is judged by its wording.
 
 ## Delivery time
 
