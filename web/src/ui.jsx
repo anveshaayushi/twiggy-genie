@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import north from "./img/north_indian.webp";
-import south from "./img/south_indian.webp";
-import street from "./img/street_food.webp";
+import { Art, cuisineOf } from "./food.jsx";
 import { VEG_TYPES, capital, tracked, words } from "./lib.js";
 
 const PATHS = {
+  star: "M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2 6.4 20.3l1.2-6.3L3 9.6l6.3-.8z",
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5",
   spark: "M12 3l1.9 5.6L19.5 10.5 13.9 12.4 12 18l-1.9-5.6L4.5 10.5l5.6-1.9zM19 16v4M17 18h4",
   right: "M5 12h14M13 6l6 6-6 6",
@@ -41,59 +40,10 @@ export function VegMark({ type }) {
 
 export const vegLabel = (type) => VEG_TYPES[type] ?? type;
 
-const PICTURES = { "North Indian": north, "South Indian": south, "Street Food": street };
-const INK = { stroke: "#3b2a1e", strokeWidth: 1.4, strokeLinejoin: "round" };
-const DRAWN = {
-  Chinese: (
-    <>
-      <path d="M95 120h130a65 50 0 0 1-130 0z" fill="#1e40af" {...INK} />
-      <path d="M100 118c5-34 25-10 32-30s26 8 34-6 22 14 30 6 20 14 24 30z" fill="#e9b45c" {...INK} />
-      <path d="M118 112c12-16 22 4 34-10M160 110c10-14 24 2 36-8" fill="none" {...INK} />
-      <circle cx="140" cy="94" r="8" fill="#9c4400" {...INK} /><circle cx="182" cy="96" r="8" fill="#9c4400" {...INK} />
-      <path d="M210 40l-34 58M224 46l-38 56" {...INK} strokeWidth="4" />
-    </>
-  ),
-  Healthy: (
-    <>
-      <circle cx="160" cy="112" r="66" fill="#1e40af" {...INK} /><circle cx="160" cy="112" r="50" fill="#fffdf6" {...INK} />
-      <path d="M160 112V62a50 50 0 0 1 43 75z" fill="#7a9a4a" {...INK} />
-      <path d="M160 112l43 25a50 50 0 0 1-86 0z" fill="#e9b45c" {...INK} />
-      <circle cx="136" cy="92" r="9" fill="#c8442b" {...INK} /><circle cx="145" cy="112" r="7" fill="#c8442b" {...INK} />
-    </>
-  ),
-  Seafood: (
-    <>
-      <ellipse cx="160" cy="118" rx="92" ry="52" fill="#1e40af" {...INK} /><ellipse cx="160" cy="116" rx="76" ry="40" fill="#d9772b" {...INK} />
-      <path d="M100 114c24-32 66-32 92 0l24-16v34l-24-16c-26 30-68 30-92-2z" fill="#f3e3c3" {...INK} />
-      <circle cx="120" cy="110" r="3.5" fill="#3b2a1e" /><path d="M142 100c8 8 8 20 0 28M160 98c8 10 8 22 0 32" fill="none" {...INK} />
-    </>
-  ),
-  Biryani: (
-    <>
-      <path d="M92 104h136c6 60-22 74-68 74s-74-14-68-74z" fill="#b8692e" {...INK} />
-      <ellipse cx="160" cy="104" rx="72" ry="24" fill="#f3d58b" {...INK} />
-      <path d="M118 102l10-5M140 110l12-3M164 96l11 4M186 106l12-4M150 95l8-4" {...INK} strokeWidth="3" />
-      <circle cx="136" cy="98" r="7" fill="#9c4400" {...INK} /><path d="M176 108c6-10 16-8 18-2-6 6-12 6-18 2z" fill="#4f7a3a" {...INK} />
-      <path d="M84 122c-12 0-12 20 4 20M236 122c12 0 12 20-4 20" fill="none" {...INK} strokeWidth="5" />
-    </>
-  ),
-  Desserts: (
-    <>
-      <path d="M86 112h148a74 56 0 0 1-148 0z" fill="#1e40af" {...INK} /><ellipse cx="160" cy="112" rx="74" ry="18" fill="#e9b45c" {...INK} />
-      <circle cx="132" cy="100" r="19" fill="#7a3413" {...INK} /><circle cx="186" cy="100" r="19" fill="#7a3413" {...INK} />
-      <circle cx="159" cy="88" r="19" fill="#8f4119" {...INK} /><path d="M154 80l9 3M128 92l8 2M182 92l8 2" stroke="#cfe0a8" strokeWidth="4" strokeLinecap="round" />
-    </>
-  ),
-};
-/** One drawing per cuisine. The data has no dish photos, so nothing here claims to be the actual dish. */
+/** A tile for a cuisine. The data has no dish photos, so nothing here claims to be the actual dish. */
 export function CuisineArt({ cuisine, className = "" }) {
-  const label = cuisine ? `${cuisine} cuisine illustration` : "";
-  if (PICTURES[cuisine]) return <img className={`art ${className}`} src={PICTURES[cuisine]} alt={label} />;
-  return (
-    <svg className={`art ${className}`} viewBox="40 10 240 190" role="img" aria-label={label} preserveAspectRatio="xMidYMid slice">
-      <rect width="400" height="300" fill="#f9f6ee" />{DRAWN[cuisine] ?? DRAWN.Healthy}
-    </svg>
-  );
+  const { art, tint } = cuisineOf(cuisine);
+  return <span className={`art ${className}`} style={{ "--tint": tint }}><Art name={art[0]} /></span>;
 }
 
 /** What the menu data says about allergens. It never says "safe" or "free from": the data cannot prove that. */

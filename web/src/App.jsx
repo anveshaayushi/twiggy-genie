@@ -49,6 +49,7 @@ function Shell({ token, signOut }) {
   const [cart, setCart] = useState(null);
   const [orders, setOrders] = useState(null);
   const [cuisines, setCuisines] = useState([]);
+  const [places, setPlaces] = useState(null); // the restaurants shown on the home screen
   const [opensAt, setOpensAt] = useState(null); // set while everything is closed
   const [changing, setChanging] = useState(false);
   const [toast, setToast] = useState(null);
@@ -79,9 +80,10 @@ function Shell({ token, signOut }) {
   // Which cuisines this user can really order: used for suggestions, so none of them leads nowhere.
   useEffect(() => {
     if (profile) call("/api/restaurants?limit=20").then((s) => {
+      setPlaces(s.restaurants);
       setCuisines([...new Set(s.restaurants.map((r) => r.cuisine))]);
       setOpensAt(s.opens_at);
-    }).catch(() => {});
+    }).catch(() => setPlaces((p) => p ?? []));
   }, [profile]);
   useEffect(() => {
     if (!toast) return;
@@ -145,7 +147,7 @@ function Shell({ token, signOut }) {
   }
 
   const value = {
-    token, profile, cart, orders, cuisines, opensAt, chat, changing, call, go, menuOf, signOut,
+    token, profile, cart, orders, cuisines, places, opensAt, chat, changing, call, go, menuOf, signOut,
     changeCart, emptyCart, newChat, saveProfile, placed, refreshCart, refreshOrders, updateOrder,
     rev, revNow: () => count.current,
   };
@@ -170,7 +172,7 @@ function Shell({ token, signOut }) {
         : page === "group" ? (id ? <GroupRoom key={id} code={id} token={token} onPlaced={updateOrder} /> : <GroupHome />)
         : page === "preferences" ? <PreferencesPage /> : page === "connect" ? <ConnectPage /> : <Genie />}
       {here === "" && page !== "cart" && items > 0 && (
-        <div className="cartbar"><div><b>{items} {items === 1 ? "item" : "items"} • {rupees(cart.total)}</b><span className="fine">Nothing is ordered yet</span></div>
+        <div className={page === "menu" || !chat.turns.length ? "cartbar wide" : "cartbar"}><div><b>{items} {items === 1 ? "item" : "items"} • {rupees(cart.total)}</b><span className="fine">Nothing is ordered yet</span></div>
           <a className="btn orange" href="#/cart">View cart</a></div>
       )}
       <nav className="bottom" aria-label="Main, mobile">{nav(true)}</nav>

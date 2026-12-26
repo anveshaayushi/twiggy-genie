@@ -4,7 +4,7 @@
 
 The code, tests and docs were drafted with Claude. The design choices were discussed first: one service, the confirmation gate in code, and rules that hold under either reading of the brief's open questions.
 
-The web design was made in Google Stitch, then built in React by Claude against the real API. Three cuisine illustrations (North Indian, South Indian, Street Food) come from Stitch; the other five are simple drawings by Claude. Parts of the design the API cannot support were left out rather than faked.
+The web design started in Google Stitch and was built in React by Claude against the real API. Claude later redesigned it as a full-width layout. The food pictures are Microsoft's Fluent Emoji 3D set (MIT licence), picked from the cuisine or dish name; they are decoration, not photos of the dishes. Parts of the design the API cannot support were left out rather than faked.
 
 _Add here, in your own words: what you checked yourself, what you changed, and what you rejected._
 

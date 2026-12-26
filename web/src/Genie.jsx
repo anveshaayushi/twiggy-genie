@@ -4,6 +4,8 @@ import { DIETS, STAGES, STATUS, SWEET_LIMITS, capital, filters, friendly, itemCo
 import { HEADINGS, useLive } from "./pages.jsx";
 import { useMenu, useStore } from "./store.js";
 import { canListen, listen, quiet } from "./voice.js";
+import { Browse } from "./Browse.jsx";
+import { Art, Feast, cuisineOf, dishArt } from "./food.jsx";
 import { AllergenRow, CuisineArt, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
 const FAILED_ON_PURPOSE = "extra_confirmation_required";
@@ -118,6 +120,7 @@ function Matches({ search, picked, live }) {
       <div className="grid2">
         {list.map(({ r, d }) => (
           <article key={d.dish_id} className="match">
+            <span className="thumb" style={{ "--tint": cuisineOf(r.cuisine).tint }}><Art name={dishArt(d.name)} /></span>
             <div>
               <span className="dish"><VegMark type={d.veg_type} />{d.name}</span>
               <p className="fine"><a href={`#/menu/${r.restaurant_id}`}>{r.name}</a> • rated {d.rating} • from {r.eta_minutes} min</p>
@@ -326,12 +329,13 @@ function Composer({ big }) {
       <Icon name="mic" />
     </button>
   );
+  const craving = useCraving();
   const note = (listening || problem) && <p className="fine voicenote" role="status">{problem || "Listening. Check the words, then send."}</p>;
   if (big) {
     return (
       <form className="hero-box" onSubmit={submit}>
         <div><Icon name="spark" size={24} />
-          <textarea {...box} rows="2" autoFocus placeholder="Something spicy under ₹300 in 30 minutes"
+          <textarea {...box} rows="2" autoFocus placeholder={craving}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e); }} />
         </div>
         {note}
@@ -388,38 +392,64 @@ function Usual() {
   );
 }
 
+/** Example requests that take turns in the empty ask box. */
+const CRAVINGS = ["Something spicy under ₹300 in 30 minutes", "Paneer for two, not too oily", "Kuch meetha under ₹150", "A light dinner that arrives fast"];
+
+function useCraving() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => setN((i) => (i + 1) % CRAVINGS.length), 3500);
+    return () => clearInterval(timer);
+  }, []);
+  return CRAVINGS[n];
+}
+
 function Home() {
   const { profile, cuisines, opensAt, chat } = useStore();
   const ideas = ["Something spicy under ₹300 in 45 minutes",
     cuisines.includes("North Indian") ? "Chole bhature for two" : "Biryani for two",
     cuisines.includes("Desserts") ? "A dessert under ₹150" : "Something light and healthy"];
   return (
-    <main className="page home">
-      <h1>Tell Genie what you’re craving{profile ? ` in ${profile.city}` : ""}.</h1>
-      <p className="lead">Describe a craving, spice level or time limit. Genie searches menus, fills your cart, and waits for your clear yes before ordering anything.</p>
-      {opensAt && profile && (
-        <Notice kind="warn" title={`Restaurants in ${profile.city} are closed right now`}>
-          Ordering starts again at {opensAt} IST.
-        </Notice>
-      )}
-      <Composer big />
-      <Usual />
-      {profile && (
-        <div className="active">
-          <div className="chips">
-            <span className="fine">Active preferences</span>
-            <span className="tag line">{DIETS[profile.diet]}</span>
-            {profile.allergens.map((a) => <span key={a} className="tag line">No {words(a)}</span>)}
-            {profile.budget != null && <span className="tag line mono">Budget {rupees(profile.budget)}</span>}
-            <span className="tag line">{profile.address}</span>
+    <main className="home">
+      <section className="hero">
+        <div className="wrap">
+          <div className="pitch">
+            <h1>What are you craving{profile ? ` in ${profile.city}` : ""}?</h1>
+            <p className="sub">Say it or type it. Genie finds the dish, fills your cart, and orders only after your yes.</p>
+            <Composer big />
+            <div className="ideas chips">{ideas.map((i) => <button key={i} className="btn small" onClick={() => chat.send(i)}>{i}</button>)}</div>
+            {profile && (
+              <div className="yours chips">
+                <span>Your settings:</span>
+                <span className="tag">{DIETS[profile.diet]}</span>
+                {profile.allergens.map((a) => <span key={a} className="tag">No {words(a)}</span>)}
+                {profile.budget != null && <span className="tag">Budget {rupees(profile.budget)}</span>}
+                <span className="tag">{profile.address}</span>
+                <a href="#/preferences">Edit</a>
+              </div>
+            )}
           </div>
-          <a href="#/preferences">Edit preferences</a>
+          <Feast />
         </div>
+      </section>
+      {opensAt && profile && (
+        <div className="wrap band"><Notice kind="warn" title={`Restaurants in ${profile.city} are closed right now`}>
+          Ordering starts again at {opensAt} IST.
+        </Notice></div>
       )}
-      <div className="ideas"><span className="fine">Try an example</span>
-        <div className="chips">{ideas.map((i) => <button key={i} className="btn" onClick={() => chat.send(i)}>{i}</button>)}</div>
-      </div>
-      <a href="#/group">Ordering with friends? Start a group order</a>
+      <Browse />
+      <section className="wrap band">
+        <div className="together">
+          <div>
+            <h2>Ordering with friends?</h2>
+            <p>Share one link. Everyone adds their own food, with their own allergies checked.</p>
+            <a className="btn orange" href="#/group">Start a group order<Icon name="right" size={18} /></a>
+          </div>
+          <span aria-hidden="true"><Art name="pizza" /><Art name="cupcake" /><Art name="drink" /></span>
+        </div>
+      </section>
+      <Usual />
     </main>
   );
 }

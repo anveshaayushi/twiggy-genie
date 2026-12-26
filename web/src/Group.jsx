@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import { ALLERGENS, DIETS, STATUS, amounts, clock, friendly, rupees, tracked } from "./lib.js";
 import { useStore } from "./store.js";
+import { Art, cuisineOf, restaurantArt } from "./food.jsx";
 import { AllergenPicker, AllergenRow, Copy, Dialog, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -38,7 +39,7 @@ export function GroupHome() {
     }
   }
   return (
-    <main className="page narrow">
+    <main className="page">
       <h1>Order with friends</h1>
       <p className="lead">Pick a restaurant and share the link. Everyone adds their own food, you confirm once, and the bill is split by person.</p>
       {mine.length > 0 && (
@@ -51,16 +52,17 @@ export function GroupHome() {
           ))}
         </section>
       )}
-      <label className="field">Your name, as friends will see it
+      <label className="field short">Your name, as friends will see it
         <input value={name} maxLength={30} placeholder="Host" onChange={(e) => { setName(e.target.value); keep(NAME, e.target.value); }} /></label>
       {problem && <Notice kind="error">{problem}</Notice>}
       {!places && <p className="meta">Loading restaurants…</p>}
       {places?.length === 0 && <Notice kind="warn">No restaurant can take an order from you right now.</Notice>}
-      <div className="grid2">
+      <div className="places">
         {places?.map((r) => (
-          <article key={r.restaurant_id} className="card dishcard">
-            <div className="between top"><h3>{r.name}</h3><span className="meta">rated {r.rating}</span></div>
-            <p className="meta">{r.cuisine} • from {r.eta_minutes} min</p>
+          <article key={r.restaurant_id} className="place">
+            <span className="plate" style={{ "--tint": cuisineOf(r.cuisine).tint }}><Art name={restaurantArt(r)} /><span className="eta">{r.eta_minutes} min</span></span>
+            <span className="placename"><b>{r.name}</b><span className="score"><Icon name="star" size={12} />{r.rating}</span></span>
+            <span className="meta">{r.cuisine}</span>
             <button className="btn primary" disabled={starting} onClick={() => start(r.restaurant_id)}>Start group order</button>
           </article>
         ))}

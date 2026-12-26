@@ -3,6 +3,7 @@ import { events } from "./api.js";
 import { hostName } from "./Group.jsx";
 import { CartCard, PreviewCard, SecondYes } from "./Order.jsx";
 import { ALLERGENS, CITIES, DIETS, STAGES, STATUS, clock, friendly, itemCount, rupees, shortId, tracked, without, words } from "./lib.js";
+import { Art, Feast, cuisineOf, dishArt, restaurantArt } from "./food.jsx";
 import { useMenu, useStore } from "./store.js";
 import { AllergenPicker, AllergenRow, Copy, CuisineArt, Dialog, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
@@ -267,40 +268,55 @@ export function MenuPage({ id }) {
   const fits = menu.dishes.filter((d) => d.allowed);
   const not = menu.dishes.filter((d) => !d.allowed);
   return (
-    <main className="page narrow">
-      <a className="back" href="#/"><Icon name="left" size={16} />Back to Genie</a>
-      <section className="card rest big"><CuisineArt cuisine={r.cuisine} />
-        <div><span className="chips"><h1>{r.name}</h1><span className={`tag ${r.orderable ? "green" : "red"}`}>{r.orderable ? "Taking orders" : "Not available"}</span></span>
-          <p className="meta">{r.cuisine} • rated {r.rating} • open {r.open_hours.replace("-", " to ")} • {r.city}</p>
-          {r.orderable && <button className="btn small" onClick={withFriends}>Order with friends</button>}</div>
+    <main className="menupage">
+      <section className="banner" style={{ "--tint": cuisineOf(r.cuisine).tint }}>
+        <div className="wrap">
+          <div>
+            <a className="back" href="#/"><Icon name="left" size={16} />All restaurants</a>
+            <h1>{r.name}</h1>
+            <p>{r.cuisine} · open {r.open_hours.replace("-", " to ")} · {r.city}</p>
+            <span className="chips">
+              <span className="score"><Icon name="star" size={13} />{r.rating}</span>
+              {r.eta_minutes != null && <span className="tag line">{r.eta_minutes} min</span>}
+              <span className={`tag ${r.orderable ? "green" : "red"}`}>{r.orderable ? "Taking orders" : "Not available"}</span>
+              {r.orderable && <button className="btn small" onClick={withFriends}>Order with friends</button>}
+            </span>
+          </div>
+          <Art name={restaurantArt(r)} />
+        </div>
       </section>
-      {!r.orderable && <Notice kind="warn" title={r.unavailable_reason} />}
-      <h2>Fits your preferences ({fits.length})</h2>
-      <Disclaimer />
-      {!fits.length && <p className="meta">No dish here fits your diet and allergen settings.</p>}
-      <div className="grid2">
-        {fits.map((d) => {
-          const inCart = cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity;
-          return (
-            <article key={d.dish_id} className="card dishcard">
-              <div className="between top"><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money">{rupees(d.price)}</span></div>
-              <p className="meta">{vegLabel(d.veg_type)} • spice {d.spice_level} of 5 • rated {d.rating}{d.jain_friendly && " • Jain-friendly"}</p>
-              <AllergenRow dish={d} excluded={excluded} />
-              {r.orderable && <button className="btn primary" disabled={changing} onClick={() => changeCart({ dish_id: d.dish_id })}>{inCart ? `Add another (${inCart} in cart)` : "Add to cart"}</button>}
-            </article>
-          );
-        })}
+      <div className="wrap band">
+        {!r.orderable && <Notice kind="warn" title={r.unavailable_reason} />}
+        <h2>Fits your preferences ({fits.length})</h2>
+        <Disclaimer />
+        {!fits.length && <p className="meta">No dish here fits your diet and allergen settings.</p>}
+        <div className="dishes">
+          {fits.map((d) => {
+            const inCart = cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity;
+            return (
+              <article key={d.dish_id} className="card dishcard">
+                <div className="dishtop">
+                  <div><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money big">{rupees(d.price)}</span>
+                    <p className="meta">{vegLabel(d.veg_type)} · spice {d.spice_level} of 5 · rated {d.rating}{d.jain_friendly && " · Jain-friendly"}</p></div>
+                  <span className="thumb" style={{ "--tint": cuisineOf(r.cuisine).tint }}><Art name={dishArt(d.name)} /></span>
+                </div>
+                <AllergenRow dish={d} excluded={excluded} />
+                {r.orderable && <button className={inCart ? "btn primary" : "btn add"} disabled={changing} onClick={() => changeCart({ dish_id: d.dish_id })}>{inCart ? `Add another (${inCart} in cart)` : "Add to cart"}</button>}
+              </article>
+            );
+          })}
+        </div>
+        {not.length > 0 && <>
+          <h2>Excluded by your preferences ({not.length})</h2>
+          <div className="dishes">
+            {not.map((d) => (
+              <article key={d.dish_id} className="card dishcard off">
+                <div className="between top"><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money">{rupees(d.price)}</span></div>
+                <p className="reason">{d.name} {words(d.blocked_reason).replace(/ \((egg|nonveg)\)$/, "")}</p>
+              </article>
+            ))}
+          </div></>}
       </div>
-      {not.length > 0 && <>
-        <h2>Excluded by your preferences ({not.length})</h2>
-        <div className="grid2">
-          {not.map((d) => (
-            <article key={d.dish_id} className="card dishcard off">
-              <div className="between top"><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money">{rupees(d.price)}</span></div>
-              <p className="reason">{d.name} {words(d.blocked_reason).replace(/ \((egg|nonveg)\)$/, "")}</p>
-            </article>
-          ))}
-        </div></>}
     </main>
   );
 }
@@ -411,10 +427,14 @@ export function Welcome({ api, onToken, expired }) {
   }
   const field = (key) => ({ value: login[key], required: true, onChange: (e) => setLogin({ ...login, [key]: e.target.value }) });
   return (
-    <main className="page welcome">
-      <section className="card form">
+    <main className="welcome">
+      <aside className="intro">
         <span className="brand"><span className="avatar"><Icon name="spark" /></span>Twiggy Genie</span>
-        <div><h1>Welcome to Twiggy Genie</h1><p className="lead">Your calm food concierge. Nothing is ever ordered until you say yes.</p></div>
+        <div><h1>Say what you’re craving. Genie sorts dinner.</h1><p>Nothing is ever ordered until you say yes.</p></div>
+        <Feast />
+      </aside>
+      <section className="start"><div className="form">
+        <h2>Get started</h2>
         {expired && <Notice kind="warn" title="Your session ended.">Log in again, or start a new demo.</Notice>}
         <div className="tabs" role="group" aria-label="How to start">
           {[["demo", "Try a demo"], ["signup", "Sign up"], ["login", "Log in"]].map(([key, label]) => (
@@ -434,7 +454,7 @@ export function Welcome({ api, onToken, expired }) {
           {error && <Notice kind="error">{error}</Notice>}
           <button className="btn primary full" disabled={busy}>{busy ? "One moment…" : { demo: `Start demo in ${form.city}`, signup: "Create account", login: "Log in" }[mode]}<Icon name="right" size={18} /></button>
         </form>
-      </section>
+      </div></section>
     </main>
   );
 }
