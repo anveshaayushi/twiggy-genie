@@ -61,6 +61,8 @@ def test_order_through_mcp(base_url, mode):
         tools = (await client.list_tools()).tools
         assert {t.name for t in tools} == TOOLS
         assert all(t.input_schema and t.output_schema for t in tools)
+        read_only = {t.name for t in tools if t.annotations.read_only_hint}
+        assert read_only == {"view_cart", "track_order"}  # search and menu save stated allergies
         for name, args in [("search_restaurants", {}), ("get_menu", {"restaurant_id": "R001"}),
                            ("add_to_cart", {"dish_id": d.id}), ("view_cart", {})]:
             result = await client.call_tool(name, args)

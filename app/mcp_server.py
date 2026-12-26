@@ -43,6 +43,9 @@ MaxEta = Annotated[int | None, Field(
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
 DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False)
+# Search and menu save an allergy or stricter diet passed to them, so they cannot be called read-only.
+REMEMBERS = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
+                            open_world_hint=False)
 
 
 @contextmanager
@@ -72,7 +75,7 @@ def reject_unknown_arguments(mcp: MCPServer) -> None:
 def build_server() -> MCPServer:
     mcp = MCPServer("twiggy", instructions=INSTRUCTIONS)
 
-    @mcp.tool(annotations=READ)
+    @mcp.tool(annotations=REMEMBERS)
     def search_restaurants(
         ctx: Context,
         cuisine: Annotated[str | None, Field(description=(
@@ -106,7 +109,7 @@ def build_server() -> MCPServer:
                 max_tangy=max_tangy, restaurant_id=restaurant_id, limit=limit,
             )
 
-    @mcp.tool(annotations=READ)
+    @mcp.tool(annotations=REMEMBERS)
     def get_menu(
         ctx: Context,
         restaurant_id: Annotated[str, Field(description="For example R001.")],
