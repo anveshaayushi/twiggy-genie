@@ -41,12 +41,33 @@ A group order is its own set of rows beside the cart, so ordering alone did not 
 
 Genie acts when it has something to search with, and states what it assumed. It asks one question when there is no food, cuisine or limit at all, or when "it" could mean more than one thing. This part is prompt guidance; nothing unsafe depends on it.
 
+## Limits only tighten
+
+A budget or time limit is saved on the cart. A later tool call with a bigger number does not loosen it: a model that "fixes" a refusal by passing a larger cap would otherwise spend the user's money. The raise has to come from the user's own words (Genie reads them in code) or, for an outside client, from `raise_limits: true`, which is optional so older calls still work.
+
+## Suggestions without a model
+
+`app/services/recommend.py` scores every dish that passes the hard rules by rating, delivery time, meal time, weather and the user's past orders. It is deterministic, costs nothing, and cannot suggest something unsafe because the filter runs first. No embeddings or vector store: with one user's few orders, counting is enough and can be explained. The weather call is made outside any database session, with a short timeout, and any failure means "unknown".
+
+## What is sent to the model
+
+Tool results are trimmed to the fields a model needs, and results from earlier turns are shortened to one line each. In a scripted four-turn chat (search, menu, add, swap) the characters sent to the model fell from 214,166 to 133,432, about 38% fewer. This measures request size, not live token counts or latency.
+
+## A failure the evals found
+
+Asked for paneer biryanis where no open restaurant served them, the model put a different paneer dish in the cart and showed its preview without saying so. The order looked valid: a preview, then one order after "yes". Two fixes, one on each side:
+
+- **Server side:** when a named dish cannot be had, the add is refused in code and Genie asks the user to choose the substitute.
+- **Scorer:** an order without the dish that was asked for now fails unless the reply says so.
+
 ## Guardrails: code and prompt
 
 | Protected by code | Only guided by the prompt |
 |---|---|
 | Allergens and diet (at add, preview and place), including everyday wording of an allergy | When to ask a question |
-| Stated diet and limits, read from Genie messages by code and saved on the cart; Genie's model can lower a cap but only the user's words can raise it | Other phrasings of a limit, for outside clients |
+| Stated diet and limits, read from Genie messages by code and saved on the cart; a cap only tightens unless the user raises it | Other phrasings of a limit, for outside clients |
+| A serious allergy with no food named blocks adding until the user says which food | |
+| A reply that promises a dish is safe or allergen-free has the promise removed | |
 | Genie's cancelling and cart replacing need the user's yes | The same for outside clients |
 | A false "order placed", a second question or an empty reply from Genie is corrected | |
 | Unknown tool arguments are rejected | Passing on an allergy the user mentions in chat |
@@ -63,7 +84,7 @@ Genie acts when it has something to search with, and states what it assumed. It 
 
 One cart per user, one restaurant per cart. Order items copy name and price, so history does not change. Tokens are random and stored as SHA-256 hashes; passwords use Argon2.
 
-**Order status** is computed from the time since placing (two minutes per stage), so there is no background worker to die on a sleeping host.
+**Order status** is computed from the time since placing and the order's own estimate (times `SIM_SPEED`), so there is no background worker to die on a sleeping host.
 
 ## Load
 
@@ -77,5 +98,6 @@ Each request opens its database session inside the function that uses it, and re
 - Group screens refresh every three seconds by asking the server, not by push.
 - Password guessing is limited per email: ten tries in ten minutes. Anyone who knows an address can therefore lock it out for that long, and like the chat limits the count is in memory.
 - ETA uses straight-line distance, so it is optimistic compared with real roads. Road distance is built in but off (`ROAD_DISTANCE`); the README, under Delivery time, says why.
+- Suggestions use the weather at the city centre and guess meal and weather fit from dish names.
 - A price limit worded unusually ("keep it cheap, three hundred tops") depends on the model passing it on. The message reader skips anything ambiguous, because a wrong limit would block a good order.
 - Allergy wording typed in chat is matched by patterns, which cannot cover every sentence. When one is missed but names the allergen, the confirmation warns before the yes; a wording that names no allergen ("paneer upsets me" is read, "white stuff upsets me" is not) depends on the model. A dish ingredient the data does not label and the dish name does not mention cannot be detected.

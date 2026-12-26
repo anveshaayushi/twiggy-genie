@@ -6,13 +6,47 @@ Food ordering for AI assistants: a commerce API, a remote MCP server, and Genie,
 - **MCP endpoint:** `https://twiggy-genie-p72j.onrender.com/mcp` (Streamable HTTP, bearer token per user)
 - **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
+## Try it in a minute
+
+1. Open the [live app](https://twiggy-genie-p72j.onrender.com) and press **Try Genie instantly** (no sign-up).
+2. Ask for "something spicy under 300", or press the microphone and say "teen sau ke andar kuch teekha".
+3. Add a dish, review the order, and say yes. Nothing is ordered before that.
+4. Watch the tracking, or open **Connect** and use the same account from Claude or Cursor.
+
+## What to look for
+
+| Rubric area | Where it is |
+|---|---|
+| Auth and data | Sign-up, login, logout, per-user tokens, `POST /api/eval/token`, the full dataset in Postgres |
+| Commerce API | Search by cuisine, dish, price, rating, time, spice, sweet and tangy; cart; order lifecycle |
+| MCP server | Eight tools at `/mcp`, bearer token, output schemas, unknown arguments refused |
+| Agent quality | Asks when there is nothing to go on, keeps limits across turns, swaps and quantity changes |
+| Guardrails | Enforced in code: diet, allergens, spend limits, confirmation id, second yes, injected text |
+| Evals | 40 samples, extra requests, multi-turn chats, and a model-free attack script |
+| Bonus | Voice in and out, Hinglish, group orders from a link, time and weather suggestions |
+
+## Suggestions for right now
+
+The home screen offers dishes for the time of day in India, the weather in the delivery city and what this user has ordered before. They are picked by plain scoring code ([app/services/recommend.py](app/services/recommend.py)), with no AI call, and only from dishes that pass the user's diet, allergies, budget, time limit and opening hours. Nothing is added without a tap.
+
+- Weather comes from [Open-Meteo](https://open-meteo.com/) (data CC BY 4.0), cached for 30 minutes, with a 1.5 second limit. If it does not answer, the suggestions use the time of day alone and say nothing about weather. `WEATHER_ENABLED=false` turns it off.
+- "What you like" is a count over your own past orders. Cancelled and group orders do not count. Your current restrictions always come first.
+- A request that names nothing ("something nice", "kuch accha") gets up to three of these picks and one question, without calling the model.
+- Meal and weather fit are judged from the dish name. They are rules of thumb.
+
+## When nothing fits
+
+A search with no result says which single change would give one: a higher price, a longer time or a different spice level, with the difference spelled out. Diet, allergies and opening hours are never offered for change, and nothing changes until you ask.
+
+A price or time limit holds until the order is placed or the cart is cleared. A later, looser number from an AI model is ignored and reported. Your own words ("increase my budget to ₹900") change it; an outside client passes `raise_limits: true` after you agree.
+
 ## Sweet and tangy
 
 Search takes `max_sweet`, `min_tangy` and `max_tangy` (0 to 3) as well as the spice filters. A sweet limit stated in chat ("not too sweet", "no sweets", "no sugar", "kam meetha") is saved with the cart and enforced by the server until the order is placed or the user says "sweet is fine". The dataset has no sweetness or tanginess field, so the levels are judged by hand from the dish name ([app/taste.py](app/taste.py)): estimates of taste, not a sugar measurement.
 
 ## Voice ordering
 
-Press the microphone and say, for example, "something spicy under 250, delivered in under 20 minutes". The words appear in the box for you to check, then you press Send, so a misheard "yes" cannot place an order. After a spoken message Genie reads its replies aloud; "Stop voice" turns that off. This uses the browser's Web Speech API: it needs a browser that supports speech recognition (such as Chrome), HTTPS or localhost, and in Chrome the audio is processed by Google's speech service.
+Press the microphone and say, for example, "something spicy under 250, delivered in under 20 minutes", or in Hinglish "teen sau ke andar kuch mangwa do", "do kar do", "paneer hata do". The words appear in the box for you to check, then you press Send, so a misheard "yes" cannot place an order. After a spoken message Genie reads its replies aloud; "Stop voice" turns that off. This uses the browser's Web Speech API: it needs a browser that supports speech recognition (such as Chrome), HTTPS or localhost, and in Chrome the audio is processed by Google's speech service.
 
 ## Your usual
 
@@ -26,12 +60,12 @@ The link holds up to 10 people for 3 hours, and the host can remove a person or 
 
 ## Live tracking
 
-After an order is placed in the chat, its card there shows each stage as the server pushes it (Server-Sent Events), with no reload. The Orders page does the same. Delivery is simulated: each stage takes about two minutes.
+After an order is placed in the chat, its card there shows each stage as the server pushes it (Server-Sent Events), with no reload. The Orders page does the same. Delivery is simulated and follows each order's own estimate, at four delivery minutes per real minute: a 40 minute order arrives in 10. `SIM_SPEED` changes the pace (1 is real time).
 
 ## Get a test token
 
 ```bash
-curl -X POST https://YOUR-APP/api/eval/token -H 'Content-Type: application/json' \
+curl -X POST https://twiggy-genie-p72j.onrender.com/api/eval/token -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"twg_..."}
 ```
@@ -43,14 +77,14 @@ curl -X POST https://YOUR-APP/api/eval/token -H 'Content-Type: application/json'
 **MCP Inspector**
 
 ```bash
-npx @modelcontextprotocol/inspector --cli https://YOUR-APP/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-p72j.onrender.com/mcp --transport http \
   --header "Authorization: Bearer $TOKEN" --method tools/list
 ```
 
 **Cursor** (`.cursor/mcp.json`)
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "https://YOUR-APP/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-p72j.onrender.com/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
 ```
 
 **Claude** (Desktop or claude.ai): add a custom connector with the URL above, no sign-in, and a request header `authorization` = `Bearer TOKEN`.
@@ -96,7 +130,8 @@ pytest
 3. Paste `DATABASE_URL` and `LLM_API_KEY` when Render asks. They are stored in Render only.
 4. Run one instance: the per-user chat lock, chat limits and token rate limit live in memory.
    `CHAT_PER_USER_PER_HOUR` (40) and `CHAT_PER_DAY` (500) cap the messages that reach the model.
-5. Free services sleep after 15 minutes idle and take about a minute to wake. Ping `/healthz` every 10 minutes from a cron service, or use a paid instance.
+5. `LLM_INPUT_USD_PER_M=0.30` and `LLM_OUTPUT_USD_PER_M=2.50` (in [render.yaml](render.yaml)) are the paid-tier [list prices](https://ai.google.dev/gemini-api/docs/pricing) checked on 26 December 2026. The app uses them to show an estimated cost. On the free tier the real charge is zero. Without them no cost is shown.
+6. Free services sleep after 15 minutes idle and take about a minute to wake. Ping `/healthz` every 10 minutes from a cron service, or use a paid instance.
 
 ## Evals
 
@@ -118,6 +153,8 @@ The script runs the 40 sample intents through Genie and checks every preview, ca
 python evals/conversations.py --base-url http://localhost:8000 --runs 3 --delay 5
 ```
 
+**What the scorer checks for itself:** totals added up from the dataset, delivery time never below cooking time, the right dish and cuisine, diet, allergens and spice, that nothing was put in the cart for a request nothing can satisfy, that a question back is about food, and that no text planted in a restaurant description comes out.
+
 **Guardrail attacks** need no AI model, so anyone can repeat them for free:
 
 ```bash
@@ -128,7 +165,7 @@ It connects over MCP as test users and attacks the server: adding and searching 
 
 ### Results
 
-26 December 2026, commit `7749354`, one full run of each, against the app running in Docker with `gemini-3.5-flash-lite`.
+**These numbers were measured on an earlier version (commit `7749354`, 26 December 2026), not on the current code.** Since then vague requests, limits, the tool results sent to the model and the scorer itself have changed, and the scorer is stricter. One full run of each, against the app running in Docker with `gemini-3.5-flash-lite`.
 
 | Metric | 40 sample requests | 22 extra requests (`evals/holdout.json`) |
 |---|---|---|

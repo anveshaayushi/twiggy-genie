@@ -36,4 +36,5 @@ A second agent that had not seen the code being written attacked the running app
 
 ## Not yet verified
 
-- The deployed app, and Claude or Cursor connected to it.
+- Claude or Cursor connected to the deployed `/mcp`.
+- The sample requests and conversations with the real model on the current code.
