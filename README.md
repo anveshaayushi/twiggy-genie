@@ -18,6 +18,12 @@ Press the microphone and say, for example, "something spicy under 250, delivered
 
 After a user has ordered, the Genie page offers what they order most ("Your usual from ...?"). Adding it only fills the cart and opens the review page; ordering still needs the user's confirmation. Asking "get me my usual" in chat works the same way. Naming a restaurant ("my usual from Dosa Cafe 21") uses only past orders from there. A past order is not offered if it was cancelled, or if the restaurant or a dish no longer passes the user's diet, allergies, stated limits or the opening hours.
 
+## Group orders
+
+Open **Group** (or "Order with friends" on a restaurant's menu), pick a restaurant and share the link. Friends need no account: they give a name, their diet and their allergies, and add their own dishes. Each person's diet and allergies apply to their own food. Everyone sees the shares and the total update. Only the host can place the order: one review, one yes (and the second yes over budget or above ₹2,000), one delivery to the host's address. If anyone changes their food after the host reviews it, that yes no longer works and the host reviews again.
+
+The link holds up to 10 people for 3 hours, and the host can remove a person or cancel. To try it alone, open the link in a private window. Group orders are a web feature: Genie and the MCP tools are unchanged by them. Each person's share is shown; collecting the money is outside this app.
+
 ## Live tracking
 
 After an order is placed in the chat, its card there shows each stage as the server pushes it (Server-Sent Events), with no reload. The Orders page does the same. Delivery is simulated: each stage takes about two minutes.
