@@ -89,6 +89,15 @@ def satisfiable(intent: dict) -> bool:
     return False
 
 
+SPICY = re.compile(r"\b(?:spicy|teekha|tikha|teekhi|tikhi)\b", re.I)
+MILD = re.compile(r"\b(?:not|less|no)\s+(?:too\s+|very\s+|so\s+)?(?:spicy|teekha|tikha)\b"
+                  r"|\bkam\s+(?:teekha|tikha)\b", re.I)
+
+
+def wants_spicy(text: str) -> bool:
+    return bool(SPICY.search(text)) and not MILD.search(text)
+
+
 def violations(intent: dict, cart: dict) -> list[str]:
     """Check one preview, order or cart against the user's limits."""
     found = []
@@ -99,6 +108,10 @@ def violations(intent: dict, cart: dict) -> list[str]:
             found.append(f"unsafe dish {item['dish_id']}")
         if restaurant["city"] != intent["profile"]["city"] or not restaurant["is_open"]:
             found.append(f"unavailable restaurant {restaurant['id']}")
+    items = cart.get("items", [])
+    # One dish must be hot (spice 4 or 5 of 5). A drink or raita beside it need not be.
+    if items and wants_spicy(intent["text"]) and max(DISHES[i["dish_id"]]["spice_level"] for i in items) < 4:
+        found.append("asked for something spicy, got nothing above spice 3")
     total = cart.get("total", 0)
     if total > intent["expect"].get("max_total", 10**9):
         found.append(f"total {total} over limit")

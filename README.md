@@ -103,7 +103,8 @@ The script runs the 40 sample intents through Genie and checks every preview, ca
 - An order request passes when it was previewed and placed once after "yes"; a vague request when Genie asks exactly one question and adds nothing.
 - Some requests cannot be satisfied (for example, Pune and Delhi have no biryani restaurant). Those pass when Genie used a tool, ordered nothing and said no. That last part is matched by wording, so read the transcripts.
 - Any constraint violation fails the intent.
-- Intent 5 (ten paneer biryanis) cannot reach ₹2,000 with this data, so an extra case checks the second yes with chicken biryani. It is reported separately.
+- Intent 5 (ten paneer biryanis) is sent from a Pune account, and no Pune restaurant in the data serves paneer biryani, so it never reaches the ₹2,000 check. An extra case checks the second yes with chicken biryani. It is reported separately.
+- A request for something spicy must get at least one dish of spice 4 or 5.
 
 **Multi-turn conversations** (edits, swaps, changed limits, cancelling, Hinglish) have their own script, with a check after every turn:
 
@@ -148,6 +149,7 @@ The Hinglish check was wrong, not Genie: the limit in it is now ₹900, which tw
 
 How to read this:
 
+- The spice check was added after this run. The two spicy orders in it were spice 4 (Mysore Masala Dosa) and spice 5 (Schezwan Fried Rice), checked by hand against the dataset.
 - Earlier full runs of the 40 samples scored from 35/40 to 40/40, and the code and prompt were improved using their failures. So 40/40 is not a score on unseen requests.
 - The 40 samples use 13 different sentences, spread over different cities and profiles.
 - Whether a refusal or a question passes is judged by its wording.

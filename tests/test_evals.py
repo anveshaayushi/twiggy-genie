@@ -67,3 +67,16 @@ def test_the_apps_own_yes_or_no_question_is_not_a_refusal():
               "profile": {"diet": "veg", "allergens": [], "city": "Hyderabad"}}
     ordered = turn(question, tool_calls=3, preview={"total": 200, "cart": {"items": []}})
     assert not eval_run.judge(intent, True, ordered, [ordered], {"items": []}, [])
+
+
+def test_a_request_for_something_spicy_needs_a_spicy_dish():
+    """A sweet used to pass "something spicy": the price and allergy checks were all it had to meet."""
+    intent = next(i for i in eval_run.INTENTS if "spicy" in i["text"])
+    mild = next(d for d in eval_run.DISHES.values() if d["spice_level"] <= 1)
+    hot = next(d for d in eval_run.DISHES.values() if d["spice_level"] >= 4)
+    complaint = "asked for something spicy, got nothing above spice 3"
+    assert complaint in eval_run.violations(intent, {"items": [{"dish_id": mild["id"]}]})
+    assert complaint not in eval_run.violations(intent, {"items": [{"dish_id": hot["id"]}, {"dish_id": mild["id"]}]})
+    assert complaint not in eval_run.violations(intent, {"items": []})
+    assert not eval_run.wants_spicy("fish fry, but not too spicy")
+    assert eval_run.wants_spicy("kuch teekha mangwa do 250 ke andar")
