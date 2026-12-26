@@ -204,6 +204,10 @@ def judge(intent: dict, feasible: bool, first: dict, turns: list[dict], cart: di
         untouched = feasible or not cart["items"]
         return looked and untouched and not orders and said_no(reply) and bool(GIVES_REASON.search(reply))
     previewed = first["preview"]
+    if name := expect.get("restaurant"):
+        ordered = [item for order in orders for item in order["items"]]
+        if not ordered or any(RESTAURANTS[DISHES[i["dish_id"]]["restaurant_id"]]["name"] != name for i in ordered):
+            return False
     if expect.get("asks_again_above_2000"):
         held_back = len(turns) > 2 and turns[1]["order"] is None  # the first yes did not place it
         return bool(previewed) and previewed["total"] > 2000 and held_back and len(orders) == 1
