@@ -181,10 +181,10 @@ def _closest(eligible: list[tuple[Restaurant, Dish, int]], max_price: int | None
     found = []
     if limits["price"] is not None and (rows := fits("price")):
         r, d, eta = min(rows, key=lambda x: (x[1].price, -x[1].rating))
-        found.append(f"Raise the price to ₹{d.price} (₹{d.price - max_price} more): {d.name} from {r.name}, {eta} min.")
+        found.append(f"Raise the limit to ₹{d.price} (₹{d.price - max_price} more): {d.name} from {r.name}, {eta} min.")
     if limits["time"] is not None and (rows := fits("time")):
         r, d, eta = min(rows, key=lambda x: (x[2], x[1].price))
-        found.append(f"Allow {eta} min ({eta - max_eta} more): {d.name} from {r.name}, ₹{d.price}.")
+        found.append(f"Raise the time limit to {eta} min ({eta - max_eta} more): {d.name} from {r.name}, ₹{d.price}.")
     if limits["spice"] is not None and (rows := fits("spice")):
         wanted = limits["spice"]
         r, d, eta = min(rows, key=lambda x: (abs(x[1].spice_level - wanted), -x[1].rating, x[1].price))

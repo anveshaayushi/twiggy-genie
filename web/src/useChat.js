@@ -3,7 +3,7 @@ import { events } from "./api.js";
 import { quiet, speak } from "./voice.js";
 
 // One turn = the user's message and everything Genie did about it.
-const newTurn = (you) => ({ you, steps: [], text: "", preview: null, order: null, second: null, refused: null, error: null, done: false });
+const newTurn = (you) => ({ you, steps: [], text: "", picks: null, preview: null, order: null, second: null, refused: null, error: null, stats: null, done: false });
 
 // Confirmation ids and override codes are for the server, not the screen: they never enter the UI state.
 function clean({ confirmation_id, override_code, next_step, ...rest }) {
@@ -34,6 +34,12 @@ function reduce(turn, event, rev) {
       return { ...turn, preview: { ...clean(event.preview), notes: event.notes ?? [], rev } };
     case "order":
       return { ...turn, order: event.order };
+    case "suggestions":
+      return { ...turn, picks: event.picks, brief: event.brief };
+    case "done": {
+      const { type, ...stats } = event; // timings, token counts and the limits applied: nothing secret
+      return { ...turn, stats };
+    }
     case "error":
       return { ...turn, error: event.message };
     default:

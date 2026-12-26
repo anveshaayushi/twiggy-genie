@@ -5,6 +5,7 @@ import { CartCard, PreviewCard, SecondYes } from "./Order.jsx";
 import { ALLERGENS, CITIES, DIETS, STAGES, STATUS, clock, friendly, itemCount, rupees, shortId, tracked, without, words } from "./lib.js";
 import { Art, Feast, cuisineOf, dishArt, restaurantArt } from "./food.jsx";
 import { useMenu, useStore } from "./store.js";
+import { NAME_KEY, nameFrom } from "./Now.jsx";
 import { AllergenPicker, AllergenRow, Copy, CuisineArt, Dialog, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
 // ---------------------------------------------------------------- Cart and preview
@@ -176,7 +177,7 @@ function Tracker({ order }) {
             ))}
           </ol>
         )}
-        {!over(order) && <p className="fine">Simulated tracking: each stage takes about two minutes, whatever the estimate.</p>}
+        {!over(order) && <p className="fine">Simulated tracking: it follows the estimate, running faster than the clock.</p>}
         {lost && <Notice kind="warn">Live updates paused. Reconnecting…</Notice>}
         {error && <Notice kind="error">{error}</Notice>}
         {order.can_cancel && <div className="between foot"><span className="meta">You can cancel until the restaurant starts preparing.</span>
@@ -297,7 +298,7 @@ export function MenuPage({ id }) {
               <article key={d.dish_id} className="card dishcard">
                 <div className="dishtop">
                   <div><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money big">{rupees(d.price)}</span>
-                    <p className="meta">{vegLabel(d.veg_type)} · spice {d.spice_level} of 5 · rated {d.rating}{d.jain_friendly && " · Jain-friendly"}</p></div>
+                    <p className="meta">{vegLabel(d.veg_type)} · spice {d.spice_level} of 5 · rated {d.rating}{d.jain_friendly && " · Jain-friendly"}{d.eta_minutes != null && ` · ${d.eta_minutes} min`}</p></div>
                   <span className="thumb" style={{ "--tint": cuisineOf(r.cuisine).tint }}><Art name={dishArt(d.name)} /></span>
                 </div>
                 <AllergenRow dish={d} excluded={excluded} />
@@ -402,6 +403,8 @@ export function PreferencesPage() {
   );
 }
 
+const remember = (name) => { try { name ? localStorage.setItem(NAME_KEY, name) : localStorage.removeItem(NAME_KEY); } catch { /* private window */ } };
+
 export function Welcome({ api, onToken, expired }) {
   const [mode, setMode] = useState(expired ? "login" : "demo");
   const [form, setForm] = useState(blank);
@@ -419,13 +422,27 @@ export function Welcome({ api, onToken, expired }) {
       login: ["/api/auth/login", login],
     }[mode];
     try {
-      onToken((await api(path, { method: "POST", body })).token);
+      const { token } = await api(path, { method: "POST", body });
+      remember(mode === "demo" ? "" : nameFrom(login.email));
+      onToken(token);
     } catch (err) {
       setError(err.message);
       setBusy(false);
     }
   }
   const field = (key) => ({ value: login[key], required: true, onChange: (e) => setLogin({ ...login, [key]: e.target.value }) });
+  // One click to a working account with everyday settings. They can be changed on the Preferences screen.
+  async function instant() {
+    setError("");
+    setBusy(true);
+    try {
+      remember("");
+      onToken((await api("/api/eval/token", { method: "POST", body: { diet: "nonveg", allergens: [], city: "Bengaluru", budget: 500 } })).token);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
   return (
     <main className="welcome">
       <aside className="intro">
@@ -436,6 +453,8 @@ export function Welcome({ api, onToken, expired }) {
       <section className="start"><div className="form">
         <h2>Get started</h2>
         {expired && <Notice kind="warn" title="Your session ended.">Log in again, or start a new demo.</Notice>}
+        <button type="button" className="btn orange full" disabled={busy} onClick={instant}>Try Genie instantly<Icon name="right" size={18} /></button>
+        <p className="hint">No sign-up: Bengaluru, everything on the menu, ₹500 budget. Or set your own below.</p>
         <div className="tabs" role="group" aria-label="How to start">
           {[["demo", "Try a demo"], ["signup", "Sign up"], ["login", "Log in"]].map(([key, label]) => (
             <button key={key} type="button" aria-pressed={mode === key} onClick={() => { setMode(key); setError(""); }}>{label}</button>
@@ -450,7 +469,13 @@ export function Welcome({ api, onToken, expired }) {
                 {mode === "signup" && <small>At least 8 characters.</small>}</label>
             </div>
           )}
-          {mode !== "login" && <ProfileFields form={form} set={setForm} />}
+          {mode === "signup" && <ProfileFields form={form} set={setForm} />}
+          {mode === "demo" && (
+            <details className="customise">
+              <summary>Choose your diet, city, budget and allergies</summary>
+              <ProfileFields form={form} set={setForm} />
+            </details>
+          )}
           {error && <Notice kind="error">{error}</Notice>}
           <button className="btn primary full" disabled={busy}>{busy ? "One moment…" : { demo: `Start demo in ${form.city}`, signup: "Create account", login: "Log in" }[mode]}<Icon name="right" size={18} /></button>
         </form>

@@ -326,8 +326,10 @@ MEAL_IN_HINDI = {"breakfast": "nashte", "lunch": "lunch", "evening snack": "snac
                  "late night": "late-night snack"}
 
 
-def _suggest(token: str, message: str) -> tuple[str, list[dict]]:
-    """The reply to a request that names nothing: up to three real picks and one question. No model call."""
+def _suggest(token: str, message: str) -> tuple[str, list[dict], str]:
+    """The reply to a request that names nothing: up to three real picks and one question. No model call.
+
+    Also returns the reply without the list, for a screen that shows the picks as cards."""
     with session_scope() as db:
         user = users.authenticate(db, token)
     sky = weather.current(user.city)  # outside any database session: it may wait on the network
@@ -338,15 +340,18 @@ def _suggest(token: str, message: str) -> tuple[str, list[dict]]:
              for p in found.picks]
     hindi = bool(HINDI.search(message))
     if not picks:
-        return ("Abhi aapki settings mein kuch nahi mil raha. Kya khana hai, taaki main dhoond sakun?" if hindi else
-                "Nothing that fits your settings can be delivered right now. What did you have in mind?"), picks
+        nothing = ("Abhi aapki settings mein kuch nahi mil raha. Kya khana hai, taaki main dhoond sakun?" if hindi else
+                   "Nothing that fits your settings can be delivered right now. What did you have in mind?")
+        return nothing, picks, nothing
     listed = "; ".join(f"{p['name']} from {p['restaurant_name']} (₹{p['price']}, {p['eta_minutes']} min)"
                        for p in picks)
     if hindi:
-        return (f"Zaroor! Abhi {MEAL_IN_HINDI[found.meal]} ke liye: {listed}. Inmein se koi add karun, ya koi taste "
-                "ya budget batayenge?"), picks
-    return (f"Happy to. For {found.meal} I'd look at: {listed}. Shall I add one of these, or is there a taste or "
-            "budget you have in mind?"), picks
+        start, ask = f"Zaroor! Abhi {MEAL_IN_HINDI[found.meal]} ke liye", "Inmein se koi add karun, ya koi taste ya "
+        ask += "budget batayenge?"
+    else:
+        start = f"Happy to. For {found.meal} I'd look at"
+        ask = "Shall I add one of these, or is there a taste or budget you have in mind?"
+    return f"{start}: {listed}. {ask}", picks, f"{start} these. {ask}"
 
 
 def _context(waiting: dict) -> str:
@@ -773,8 +778,8 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                                             "would you like?" if count else "Your cart is empty. What would you like?",
                                    emit)
                     elif is_vague(message) and not _answering(history):  # if Genie just asked, this is the answer
-                        reply, picks = await asyncio.to_thread(_suggest, token, message)
-                        await emit({"type": "suggestions", "picks": picks})
+                        reply, picks, brief = await asyncio.to_thread(_suggest, token, message)
+                        await emit({"type": "suggestions", "picks": picks, "brief": brief})
                         await _say(history, reply, emit)
                         pending = {"suggested": picks}
                     else:

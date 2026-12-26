@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { CartCard, PreviewCard, SecondYes } from "./Order.jsx";
-import { DIETS, STAGES, STATUS, SWEET_LIMITS, capital, filters, friendly, itemCount, rupees, shortId, tracked, without, words } from "./lib.js";
+import { DIETS, STAGES, STATUS, SWEET_LIMITS, amounts, capital, filters, friendly, itemCount, rupees, shortId, tracked, without, words } from "./lib.js";
 import { HEADINGS, useLive } from "./pages.jsx";
 import { useMenu, useStore } from "./store.js";
 import { canListen, listen, quiet } from "./voice.js";
 import { Browse } from "./Browse.jsx";
+import { ForNow } from "./Now.jsx";
 import { Art, Feast, cuisineOf, dishArt } from "./food.jsx";
 import { AllergenRow, CuisineArt, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
@@ -66,6 +67,94 @@ function Steps({ steps }) {
   );
 }
 
+/** How the reply was produced: the tools, the cost of it, and the limits the server held to. Folded away. */
+function Details({ turn }) {
+  const { steps, stats } = turn;
+  if (!steps.length && !stats) return null;
+  const tokens = stats ? stats.prompt_tokens + stats.completion_tokens : 0;
+  const checks = stats?.checks;
+  const held = checks ? [
+    DIETS[checks.diet], ...checks.allergens_excluded.map((a) => `no ${words(a)}`),
+    checks.max_total != null && `up to ${rupees(checks.max_total)}`,
+    checks.max_eta_minutes != null && `within ${checks.max_eta_minutes} min`,
+    checks.max_sweet != null && SWEET_LIMITS[checks.max_sweet],
+  ].filter(Boolean) : [];
+  const summary = [
+    `${steps.length} ${steps.length === 1 ? "tool call" : "tool calls"}`,
+    stats && `${(stats.latency_ms / 1000).toFixed(1)} s`,
+  ].filter(Boolean).join(", ");
+  return (
+    <details className="how">
+      <summary>How this was done: {summary}</summary>
+      <Steps steps={steps} />
+      {stats && (
+        <p className="fine">
+          {stats.model_calls ? `${stats.model_calls} model ${stats.model_calls === 1 ? "call" : "calls"}, ${tokens.toLocaleString("en-IN")} tokens` : "Answered without the AI model"}
+          {stats.cost_usd != null && tokens > 0 && `, about $${stats.cost_usd.toFixed(5)} at paid-tier prices`}.
+        </p>
+      )}
+      {held.length > 0 && <p className="fine">Enforced by the server: {held.join(", ")}.</p>}
+    </details>
+  );
+}
+
+/** Why a dish fits, from facts the server returned: never the model's own words. */
+function reasons(d, { diet, excluded, maxTotal, maxEta }) {
+  return [
+    diet && diet !== "nonveg" && (diet === "jain" ? "Marked Jain-friendly" : `Fits ${DIETS[diet].toLowerCase()}`),
+    ...(excluded ?? []).filter((a) => tracked(a)).map((a) => `${capital(words(a))} not listed`),
+    `Spice ${d.spice_level} of 5`,
+    maxTotal != null && d.price <= maxTotal && `${rupees(maxTotal - d.price)} under your ${rupees(maxTotal)} limit`,
+    maxEta != null && d.eta_minutes != null && d.eta_minutes <= maxEta && `${d.eta_minutes} min, within ${maxEta}`,
+    "Restaurant is taking orders",
+  ].filter(Boolean);
+}
+
+export function Why({ items }) {
+  if (!items?.length) return null;
+  return (
+    <details className="whyfold">
+      <summary>Why this matches</summary>
+      <ul>{items.map((w) => <li key={w}>{w}</li>)}</ul>
+    </details>
+  );
+}
+
+/** A dish card used for search results and for suggestions. */
+export function DishCard({ dish: d, restaurantId, restaurantName, cuisine, why, note, action }) {
+  return (
+    <article className="match">
+      <span className="thumb" style={{ "--tint": cuisineOf(cuisine).tint }}><Art name={dishArt(d.name)} /></span>
+      <div>
+        <span className="dish"><VegMark type={d.veg_type} />{d.name}</span>
+        <p className="fine"><a href={`#/menu/${restaurantId}`}>{restaurantName}</a></p>
+        <p className="fine">{d.eta_minutes != null && `${d.eta_minutes} min • `}rated {d.rating} • spice {d.spice_level} of 5</p>
+        <p className="fine">{vegLabel(d.veg_type)} • {d.allergens.length ? `Lists: ${d.allergens.map(words).join(", ")}` : "No tracked allergens listed"}</p>
+        {note && <p className="fine because">{note}</p>}
+        <Why items={why} />
+      </div>
+      <div className="side">
+        <span className="money">{rupees(d.price)}</span>
+        {action}
+      </div>
+    </article>
+  );
+}
+
+/** An Add (or Swap) button that says when the dish is already in the cart. */
+export function AddButton({ dishId, swappable = true }) {
+  const { cart, changeCart, changing } = useStore();
+  if (cart?.items.some((i) => i.dish_id === dishId)) return <span className="tag green">In cart</span>;
+  // With one dish in the cart, "this instead" is clear, so offer a swap. With more, add.
+  const swap = swappable && cart?.items.length === 1 ? cart.items[0].dish_id : null;
+  return (
+    <span className="pair">
+      {swap && <button className="btn small" disabled={changing} onClick={() => changeCart({ dish_id: dishId, replace_dish_id: swap })}>Swap</button>}
+      <button className="btn small" disabled={changing} onClick={() => changeCart({ dish_id: dishId })}>Add</button>
+    </span>
+  );
+}
+
 function Pick({ dish, restaurant, cart, search }) {
   const { profile } = useStore();
   const menu = useMenu(cart.restaurant_id);
@@ -94,7 +183,7 @@ function Pick({ dish, restaurant, cart, search }) {
         </div>
         <p className="meta facts">
           <span className="dish"><VegMark type={dish.veg_type} />{vegLabel(dish.veg_type)}</span>
-          <span>Dish rating {dish.rating}</span><span>Spice {dish.spice_level} of 5</span><span>About {cart.eta_minutes} min</span>
+          <span>Dish rating {dish.rating}</span><span>Spice {dish.spice_level} of 5</span><span>About {dish.eta_minutes ?? cart.eta_minutes} min</span>
         </p>
         <AllergenRow dish={dish} excluded={cart.allergens_excluded} />
         {why.length > 0 && <div className="why"><b>Why it matches</b><ul>{why.map((w) => <li key={w}>{w}</li>)}</ul></div>}
@@ -105,45 +194,70 @@ function Pick({ dish, restaurant, cart, search }) {
 }
 
 function Matches({ search, picked, live }) {
-  const { cart, changeCart, changing } = useStore();
   const seen = new Set(picked ? [picked.name] : []);
   // The best dish of each restaurant, without repeating a dish name while there are others.
   const best = search.restaurants.map((r) => ({ r, d: r.dishes.find((d) => !seen.has(d.name)) ?? r.dishes[0] })).filter(({ d }) => d && d.dish_id !== picked?.dish_id);
   const list = best.slice(0, 4);
   if (!list.length) return null;
-  const inCart = (id) => cart?.items.some((i) => i.dish_id === id);
-  // Swap Genie's pick, or the only dish in the cart. With more dishes it is not clear which to replace, so add.
-  const swap = picked && inCart(picked.dish_id) ? picked.dish_id : cart?.items.length === 1 ? cart.items[0].dish_id : null;
+  const limits = { diet: search.diet_applied, excluded: search.allergens_excluded, maxTotal: search.max_total, maxEta: search.max_eta_minutes };
   return (
     <div className="matches">
       <h4>{picked ? "Other matches" : "What I found"}</h4>
       <div className="grid2">
         {list.map(({ r, d }) => (
-          <article key={d.dish_id} className="match">
-            <span className="thumb" style={{ "--tint": cuisineOf(r.cuisine).tint }}><Art name={dishArt(d.name)} /></span>
-            <div>
-              <span className="dish"><VegMark type={d.veg_type} />{d.name}</span>
-              <p className="fine"><a href={`#/menu/${r.restaurant_id}`}>{r.name}</a> • rated {d.rating} • from {r.eta_minutes} min</p>
-              <p className="fine">{vegLabel(d.veg_type)} • spice {d.spice_level} of 5 • {d.allergens.length ? `Lists: ${d.allergens.map(words).join(", ")}` : "No tracked allergens listed"}</p>
-            </div>
-            <div className="side">
-              <span className="money">{rupees(d.price)}</span>
-              {live && inCart(d.dish_id) && <span className="tag green">In cart</span>}
-              {live && !inCart(d.dish_id) && (
-                <button className="btn small" disabled={changing} onClick={() => changeCart(swap ? { dish_id: d.dish_id, replace_dish_id: swap } : { dish_id: d.dish_id })}>
-                  {swap ? "Swap" : "Add"}
-                </button>
-              )}
-            </div>
-          </article>
+          <DishCard key={d.dish_id} dish={d} restaurantId={r.restaurant_id} restaurantName={r.name} cuisine={r.cuisine}
+            why={reasons(d, limits)} action={live && <AddButton dishId={d.dish_id} />} />
         ))}
       </div>
     </div>
   );
 }
 
-/** Genie sometimes writes **bold**. Everything else stays plain text. */
-const rich = (text) => text.trim().split(/\*\*(.+?)\*\*/g).map((part, n) => (n % 2 ? <b key={n}>{part}</b> : part));
+/** Genie's own picks for a request that named nothing to choose by. */
+function Suggestions({ picks, live }) {
+  const { chat } = useStore();
+  if (!picks?.length) return null;
+  return (
+    <div className="matches">
+      <div className="grid2">
+        {picks.map((p) => (
+          <article key={p.dish_id} className="match plain">
+            <div>
+              <span className="dish">{p.name}</span>
+              <p className="fine"><a href={`#/menu/${p.restaurant_id}`}>{p.restaurant_name}</a> • {p.eta_minutes} min</p>
+              <p className="fine because">{p.reasons.join(" • ")}</p>
+            </div>
+            <div className="side">
+              <span className="money">{rupees(p.price)}</span>
+              {live && <AddButton dishId={p.dish_id} />}
+            </div>
+          </article>
+        ))}
+      </div>
+      {live && <div className="chips">{["Something spicy", "Something light", "Under ₹200", "A dessert"].map((c) => <button key={c} className="btn small" onClick={() => chat.send(c)}>{c}</button>)}</div>}
+    </div>
+  );
+}
+
+/** When nothing matched: the smallest change to one limit that would. Tapping one is the user asking for it. */
+function Alternatives({ list, live }) {
+  const { chat } = useStore();
+  if (!list?.length) return null;
+  return (
+    <div className="closest">
+      <h4>Closest options</h4>
+      <ul>
+        {list.map((text) => (
+          <li key={text}><span>{amounts(text)}</span>{live && <button className="btn small" onClick={() => chat.send(text)}>Use this</button>}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A model sometimes writes Markdown. Bold is shown, list marks become bullets, other marks are dropped. */
+const tidy = (text) => text.trim().replace(/^\s*[*-]\s+/gm, "• ").replace(/^#+\s*/gm, "").replace(/(?<!\*)\*(?!\*)/g, "");
+const rich = (text) => tidy(text).split(/\*\*(.+?)\*\*/g).map((part, n) => (n % 2 ? <b key={n}>{part}</b> : part.replaceAll("**", "")));
 
 function Turn({ turn, index, turns, busy }) {
   const { rev, chat, go } = useStore();
@@ -174,11 +288,14 @@ function Turn({ turn, index, turns, busy }) {
       <div className="genie">
         <span className="avatar"><Icon name="spark" size={18} /></span>
         <div className="blocks">
-          <Steps steps={turn.steps} />
-          {turn.text.trim() && <p className="say">{rich(turn.text)}</p>}
+          {!turn.done && <Steps steps={turn.steps} />}
+          {/* The full reply names the picks, for the voice and other clients. On screen the cards do that. */}
+          {turn.text.trim() && <p className="say">{rich(turn.picks?.length ? turn.brief : turn.text)}</p>}
+          <Suggestions picks={turn.picks} live={live} />
           {picked && <Pick dish={picked} restaurant={restaurant} cart={added.result} search={search?.args} />}
           {search && !turn.order && turn.done && <Matches search={search.result} picked={picked} live={live} />}
-          {asksOpenly && <QuickReplies />}
+          {search && turn.done && <Alternatives list={search.result.alternatives} live={live} />}
+          {asksOpenly && !turn.picks && <QuickReplies />}
           {turn.preview && (
             <PreviewCard preview={turn.preview} status={status} onYes={() => chat.send("yes")} onNo={() => chat.send("no")} onReview={() => go("cart/review")} />
           )}
@@ -194,6 +311,7 @@ function Turn({ turn, index, turns, busy }) {
             <Notice kind="error" title="Genie could not finish." action={live && <button className="btn small" onClick={() => chat.send(turn.you)}>Try again</button>}>{turn.error}</Notice>
           )}
           {!turn.done && <Waiting turn={turn} />}
+          {turn.done && <Details turn={turn} />}
         </div>
       </div>
     </>
@@ -438,6 +556,7 @@ function Home() {
           Ordering starts again at {opensAt} IST.
         </Notice></div>
       )}
+      <ForNow />
       <Browse />
       <section className="wrap band">
         <div className="together">

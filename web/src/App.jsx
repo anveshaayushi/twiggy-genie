@@ -33,7 +33,7 @@ export default function App() {
     // Also end the token on the server. If the session had already ended there is nothing to end.
     if (!ended && token) api("/api/auth/logout", { token, method: "POST" }).catch(() => {});
     store(null);
-    try { sessionStorage.clear(); } catch { /* private window */ }
+    try { sessionStorage.clear(); localStorage.removeItem("genie-name"); } catch { /* private window */ }
     setExpired(ended);
     setToken(null);
   }, [token]);

@@ -130,10 +130,11 @@ def recommend(db: Session, user: UserCtx, *, now: datetime | None = None, weathe
 
     picks, places, names, cuisines = [], set(), set(), Counter()
     for *_, dish, place, eta, reasons in sorted(scored, key=lambda row: row[:3]):
-        if place.id in places or dish.name in names or cuisines[place.cuisine] >= 2:
+        kind = dish.name.split(" (")[0]  # "Kadai Paneer (Combo)" is still Kadai Paneer
+        if place.id in places or kind in names or cuisines[place.cuisine] >= 2:
             continue  # variety: one dish per restaurant, no repeats, at most two of a cuisine
         places.add(place.id)
-        names.add(dish.name)
+        names.add(kind)
         cuisines[place.cuisine] += 1
         picks.append(PickOut(dish=catalog.dish_out(dish, diet, allergens, eta), restaurant_id=place.id,
                              restaurant_name=place.name, cuisine=place.cuisine, reasons=reasons[:3]))
