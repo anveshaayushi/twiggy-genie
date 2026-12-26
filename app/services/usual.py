@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import rules, taste
-from app.models import Cart, Dish, Order
+from app.models import Cart, Dish, GroupOrder, Order
 from app.schemas import LineOut, UsualOut
 from app.services import cart as cart_service
 from app.services import catalog
@@ -21,7 +21,9 @@ HISTORY = 50  # most recent orders looked at
 
 def usual_orders(db: Session, user: UserCtx, limit: int = 2) -> list[UsualOut]:
     """Most repeated first, then most recent. Cancelled orders do not count."""
-    history = db.scalars(select(Order).where(Order.user_id == user.id, Order.cancelled_at.is_(None))
+    shared = select(GroupOrder.order_id).where(GroupOrder.order_id.is_not(None))  # a group's food is not "yours"
+    history = db.scalars(select(Order).where(Order.user_id == user.id, Order.cancelled_at.is_(None),
+                                             Order.id.not_in(shared))
                          .order_by(Order.placed_at.desc()).limit(HISTORY)).unique().all()
     times, latest = Counter(), {}
     for order in history:

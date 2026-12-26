@@ -155,3 +155,52 @@ class OrderOut(BaseModel):
     eta_minutes: int
     minutes_remaining: int
     can_cancel: bool
+
+
+class GroupMemberOut(BaseModel):
+    """What friends see of each other: a name and the food. Never a diet, an allergy or an address."""
+
+    member_id: str
+    name: str
+    is_host: bool
+    items: list[LineOut]
+    subtotal: int
+
+
+class GroupOut(BaseModel):
+    code: str
+    restaurant_id: str
+    restaurant_name: str
+    host_name: str
+    status: Literal["open", "placed", "cancelled", "expired"]
+    joined: int
+    version: int
+    you: str | None = None  # your member id once you have joined
+    is_host: bool = False
+    members: list[GroupMemberOut] = Field(default_factory=list)  # empty until you join
+    total: int = 0
+    eta_minutes: int | None = None
+    order_id: str | None = None  # the host only
+    order_status: str | None = None
+    unavailable_reason: str | None = None
+
+
+class GroupSummaryOut(BaseModel):
+    code: str
+    restaurant_name: str
+    joined: int
+    total: int
+
+
+class GroupPreviewOut(BaseModel):
+    confirmation_id: str
+    expires_at: datetime
+    version: int
+    restaurant_name: str
+    members: list[GroupMemberOut]
+    total: int
+    eta_minutes: int
+    budget: int | None
+    delivery_address: str
+    requires_extra_confirmation: bool
+    extra_confirmation_reasons: list[str]

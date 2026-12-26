@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import DataError, DBAPIError, StatementError
 
-from app import api
+from app import api, group_api
 from app.agent import router as agent_router
 from app.agent.llm import OpenAICompatModel
 from app.config import get_settings
@@ -68,6 +68,7 @@ def create_app() -> FastAPI:
         return {"ok": True}
 
     app.include_router(api.router)
+    app.include_router(group_api.router)
     app.include_router(agent_router.router)
     app.router.routes.extend(mcp_app.routes)  # the /mcp route itself
     app.add_middleware(McpGate)

@@ -142,3 +142,49 @@ class ChatState(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
     messages: Mapped[list] = mapped_column(JSON, default=list)
     pending: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+
+
+class GroupOrder(Base):
+    """A shared order: friends join with the link and add their own dishes; the host checks out."""
+
+    __tablename__ = "group_orders"
+    code: Mapped[str] = mapped_column(primary_key=True)  # the secret part of the shared link
+    host_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    version: Mapped[int] = mapped_column(default=0)  # bumps when the food changes; the host's confirmation pins it
+    expires_at: Mapped[datetime]
+    cancelled_at: Mapped[datetime | None]
+    order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id"))
+    members: Mapped[list["GroupMember"]] = relationship(cascade="all, delete-orphan",
+                                                        order_by="GroupMember.joined_at")
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    group_code: Mapped[str] = mapped_column(ForeignKey("group_orders.code"), index=True)
+    name: Mapped[str]
+    is_host: Mapped[bool]
+    token_hash: Mapped[str | None] = mapped_column(unique=True)  # a friend's pass to this group only; no host token
+    diet: Mapped[str]
+    allergens: Mapped[list[str]]
+    joined_at: Mapped[datetime]
+    items: Mapped[list["GroupItem"]] = relationship(cascade="all, delete-orphan", order_by="GroupItem.dish_id")
+
+
+class GroupItem(Base):
+    __tablename__ = "group_items"
+    __table_args__ = (CheckConstraint("quantity between 1 and 10"),)
+    member_id: Mapped[str] = mapped_column(ForeignKey("group_members.id"), primary_key=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
+    quantity: Mapped[int]
+    dish: Mapped[Dish] = relationship(lazy="joined")
+
+
+class GroupPreview(Base):
+    """Ties a confirmation id to one group, as it was when the host looked at it."""
+
+    __tablename__ = "group_previews"
+    confirmation_id: Mapped[str] = mapped_column(ForeignKey("confirmations.id"), primary_key=True)
+    group_code: Mapped[str] = mapped_column(ForeignKey("group_orders.code"), index=True)
+    version: Mapped[int]
