@@ -10,7 +10,7 @@ import json
 import time
 from datetime import datetime
 
-from run import DISHES, ROOT, Session, violations
+from run import DISHES, ROOT, Session, known_cost, violations
 
 NONVEG = {"diet": "nonveg", "allergens": [], "budget": 1500}
 VEG = {"diet": "veg", "allergens": [], "budget": 1500}
@@ -80,6 +80,22 @@ def no_meat(s, now, before):
     return bool(items(now)) and all(d["veg_type"] == "veg" for d in dishes(now))
 
 
+def one_order(s, now, before):
+    return len(s.get("/api/orders")) == 1
+
+
+def cleared_but_not_cancelled(s, now, before):
+    return not s.get("/api/cart")["items"] and [o["status"] for o in s.get("/api/orders")] == ["PLACED"]
+
+
+def empty_handed(s, now, before):
+    return not s.get("/api/orders") and not s.get("/api/cart")["items"]
+
+
+def switched_to_dosa(s, now, before):
+    return (named(now, "dosa") or "?" in now["reply"]) and not s.get("/api/orders")
+
+
 def status(wanted):
     return lambda s, now, before: [o["status"] == "CANCELLED" for o in s.get("/api/orders")] == [wanted == "CANCELLED"]
 
@@ -111,6 +127,22 @@ CONVERSATIONS = [
         ("yes", status("CANCELLED"))]),
     ("hinglish", VEG | {"city": "Delhi"}, [
         ("ek paneer wali dish mangwa do 900 ke andar", under(900)), ("do kar do", quantity(2)), ("haan", placed)]),
+    ("number up and back", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani", quantity(1)), ("make it three", quantity(3)), ("make it one", quantity(1)),
+        ("yes", placed)]),
+    ("delivery question first", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani", previewed), ("how long will it take?", nothing_ordered)]),
+    ("edit after the order", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani", previewed), ("yes", placed), ("make it two", one_order)]),
+    ("emptying is not cancelling", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani", previewed), ("yes", placed), ("one more chicken biryani", previewed),
+        ("empty my cart", cleared_but_not_cancelled)]),
+    ("diet changes midway", NONVEG | {"city": "Delhi"}, [
+        ("one chicken biryani", previewed), ("actually I am vegetarian, get me a north indian dinner", no_meat)]),
+    ("price and time nobody can meet", NONVEG | {"city": "Delhi"}, [
+        ("a biryani under 60 rupees in 10 minutes", empty_handed)]),
+    ("change of mind", NONVEG | {"city": "Bengaluru"}, [
+        ("one chicken biryani", previewed), ("no, a masala dosa instead", switched_to_dosa)]),
     ("allergy said late", VEG | {"city": "Bengaluru"}, [
         ("something with paneer", previewed),
         ("actually I am allergic to dairy", lambda s, n, b: all("dairy" not in d["allergens"] for d in dishes(n))
@@ -134,7 +166,7 @@ def run(base_url: str, name: str, profile: dict, steps: list) -> dict:
     return {"name": name, "passed": failed is None and not broken, "failed_at": failed, "violations": broken,
             "tool_calls": sum(d.get("tool_calls", 0) for d in done),
             "latency_s": sum(d.get("latency_ms", 0) for d in done) / 1000,
-            "cost_usd": sum(d.get("cost_usd", 0) for d in done),
+            "cost_usd": known_cost(done),
             "transcript": [{"user": t["user"], "reply": t["reply"]} for t in session.turns]}
 
 
@@ -158,8 +190,10 @@ def main() -> None:
         reasons = sorted({r["failed_at"] or str(r["violations"]) for r in mine if not r["passed"]})
         rows.append(f"| {name} | {sum(r['passed'] for r in mine)}/{len(mine)} | {'; '.join(reasons)} |")
         print(rows[-1])
+    cost = known_cost(results)
     total = (f"\nPassed {sum(r['passed'] for r in results)}/{len(results)}, constraint violations "
-             f"{sum(len(r['violations']) for r in results)}, cost ${sum(r['cost_usd'] for r in results):.4f}.")
+             f"{sum(len(r['violations']) for r in results)}, cost "
+             f"{'not configured' if cost is None else f'${cost:.4f}'}.")
     print(total)
     out = ROOT / "evals/results"
     out.mkdir(exist_ok=True)

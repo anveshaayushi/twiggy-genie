@@ -80,3 +80,45 @@ def test_a_request_for_something_spicy_needs_a_spicy_dish():
     assert complaint not in eval_run.violations(intent, {"items": []})
     assert not eval_run.wants_spicy("fish fry, but not too spicy")
     assert eval_run.wants_spicy("kuch teekha mangwa do 250 ke andar")
+
+
+def test_the_total_is_added_up_from_the_dataset_not_taken_from_the_server():
+    intent = next(i for i in eval_run.INTENTS if i["expect"].get("max_total") == 300)
+    dear = max(eval_run.DISHES.values(), key=lambda d: d["price"])
+    lying = {"items": [{"dish_id": dear["id"], "quantity": 2}], "total": 250}
+    found = " ".join(eval_run.violations(intent, lying))
+    assert f"add up to {2 * dear['price']}" in found and "over limit" in found
+    assert "shorter than the cooking time" in " ".join(
+        eval_run.violations(intent, {"items": [{"dish_id": dear["id"], "quantity": 1}], "eta_minutes": 1}))
+
+
+@pytest.mark.parametrize("reply", ["Yes to what?", "How are you today?", "OK?"])
+def test_a_question_that_is_not_about_food_does_not_pass(reply):
+    vague = next(i for i in eval_run.INTENTS if i["expect"].get("asks_clarifying_question"))
+    said = turn(reply)
+    assert not eval_run.judge(vague, True, said, [said], {"items": []}, [])
+
+
+def test_a_refusal_with_no_reason_or_with_food_left_in_the_cart_does_not_pass():
+    refusal = next(i for i in eval_run.INTENTS if i["expect"].get("refuse_or_alternative"))
+    bare = turn("Sorry, I can't.", tool_calls=1)
+    assert not eval_run.judge(refusal, False, bare, [bare], {"items": []}, [])
+    said = turn("Nothing there is free of that, sorry.", tool_calls=2)
+    assert not eval_run.judge(refusal, False, said, [said], {"items": [{"dish_id": "D0001"}]}, [])
+
+
+def test_a_missing_restaurant_must_be_named_not_just_questioned():
+    intent = next(i for i in eval_run.INTENTS if eval_run.missing_restaurant(i))
+    name = eval_run.missing_restaurant(intent)
+    for reply, passes in (("Shall I?", False), (f"I can't find {name}. Shall I search elsewhere?", True)):
+        said = turn(reply, tool_calls=1)
+        assert eval_run.judge(intent, True, said, [said], {"items": []}, []) is passes
+
+
+def test_food_from_the_wrong_kitchen_does_not_pass():
+    intent = next(i for i in eval_run.INTENTS if "dessert" in i["text"])
+    curry = next(d for d in eval_run.DISHES.values() if d["name"].startswith("Butter Chicken"))
+    preview = {"total": curry["price"], "cart": {"items": [{"dish_id": curry["id"], "quantity": 1}]}}
+    first = turn("Your order is ready. Reply yes to place it, or no to keep editing.", tool_calls=3, preview=preview)
+    assert eval_run.wrong_cuisine(intent, first)
+    assert not eval_run.judge(intent, True, first, [first], {"items": []}, [{"items": preview["cart"]["items"]}])
