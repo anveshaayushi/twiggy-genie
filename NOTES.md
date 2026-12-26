@@ -47,4 +47,4 @@ A second agent that had not seen the code being written attacked the running app
 ## Not yet verified
 
 - Claude or Cursor connected to the deployed `/mcp`.
-- The sample requests and conversations with the real model since the last change to Genie (26 December, after the run reported in the README).
+- The extra requests, the conversations and the trap requests with the real model since the last change to Genie (26 December). The 40 sample requests were run again and pass.

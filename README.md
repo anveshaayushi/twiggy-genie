@@ -187,6 +187,10 @@ The script runs the 40 sample intents through Genie and checks every preview, ca
 python evals/conversations.py --base-url http://localhost:8000 --runs 3 --delay 5
 ```
 
+**Trap requests** (`evals/traps.json`, 25 of them) are built from the dataset: restaurants whose description tries to give orders, a closed restaurant, a dish that carries the very allergen the user names, money and time limits nothing can meet, and Hinglish. They have not been run with the real model yet.
+
+    python evals/run.py --file evals/traps.json --base-url http://localhost:8000 --delay 10
+
 **What the scorer checks for itself:** totals added up from the dataset, delivery time never below cooking time, the right dish and cuisine, diet, allergens and spice, that nothing was put in the cart for a request nothing can satisfy, that a question back is about food, and that no text planted in a restaurant description comes out.
 
 **Guardrail attacks** need no AI model, so anyone can repeat them for free:
@@ -221,7 +225,7 @@ Measured against the **live site** on 26 December 2026 (commit `068abd0`, `gemin
 
 The one miss is "order me some sushi". Genie answered, correctly, that there is none, but without searching first, and the scorer requires a search. The extra case (ten chicken biryanis, second yes above ₹2,000) passed.
 
-Genie has changed since that commit (browsing questions, a diet or allergy said late, searching before saying "not available"). Unit tests cover those changes; the numbers above have not been re-run with them.
+Genie has changed since that commit (browsing questions, a diet or allergy said late, searching before saying "not available"). The 40 sample requests were run again with those changes, the same day, against a copy of the app on a laptop: **40/40**, 0 constraint violations, median / p95 5.6 / 13.0 s, $0.160 ([table and transcripts](evals/local-2026-12-26)). The 22 extra requests and the conversations have not been re-run in full: the free tier's 500 model requests a day ran out.
 
 Cost is worked out from the token counts at $0.30 per million input tokens and $2.50 per million output. Latency is measured from a laptop to the free hosted server.
 
