@@ -11,7 +11,8 @@ from app.agent.llm import Reply
 @pytest.mark.parametrize("message, labels", [
     ("I am lactose-intolerant", ["dairy"]), ("milk makes me sick", ["dairy"]), ("I can't digest milk", ["dairy"]),
     ("my stomach can't handle dairy", ["dairy"]), ("cheese gives me a rash", ["dairy"]), ("I'm off dairy", ["dairy"]),
-    ("I don't eat dairy", ["dairy"]), ("zero dairy for me", ["dairy"]), ("lactose really bothers my stomach", ["dairy"]),
+    ("I don't eat dairy", ["dairy"]), ("zero dairy for me", ["dairy"]),
+    ("lactose really bothers my stomach", ["dairy"]),
     ("peanuts make me really sick", ["peanut"]), ("I react badly to peanuts", ["peanut"]),
     ("I break out if I eat peanuts", ["peanut"]), ("I carry an epipen for peanuts", ["peanut"]),
     ("peanuts can kill me", ["peanut"]), ("i am alergic to peanuts", ["peanut"]),

@@ -26,7 +26,7 @@ from app.schemas import (
     SearchOut,
     UsualOut,
 )
-from app.services import cart, catalog, orders, usual, users
+from app.services import cart, catalog, orders, users, usual
 
 router = APIRouter()
 

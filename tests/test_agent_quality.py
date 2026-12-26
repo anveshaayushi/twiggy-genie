@@ -465,7 +465,7 @@ def test_changing_the_number_of_portions(chat, message, quantity):  # noqa: F811
 
 # --- Changing the number: done by code, and checked against the budget every time ------------------------
 
-def start_with(chat, dish):
+def start_with(chat, dish):  # noqa: F811
     chat.model.replies = [add(dish), preview()]
     chat(f"one {dish.name}")
     chat.model.replies = []  # nothing left: the model must not be needed to change the number
@@ -488,7 +488,7 @@ def test_a_number_that_breaks_the_budget_needs_a_second_yes(chat):  # noqa: F811
     dish = find_dish(where=lambda d: 200 <= d.price <= 250)
     start_with(chat, dish)
     said = reply_text(chat("make it three"))
-    assert f"over your budget of ₹500" in said and "within your" not in said
+    assert "over your budget of ₹500" in said and "within your" not in said
     chat("yes")
     assert chat.orders() == []
     chat("yes")
