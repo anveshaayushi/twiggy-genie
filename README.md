@@ -29,7 +29,7 @@ Food ordering for AI assistants: a commerce API, a remote MCP server, and Genie,
 
 The home screen offers dishes for the time of day in India, the weather in the delivery city and what this user has ordered before. They are picked by plain scoring code ([app/services/recommend.py](app/services/recommend.py)), with no AI call, and only from dishes that pass the user's diet, allergies, budget, time limit and opening hours. Nothing is added without a tap.
 
-- Weather comes from [Open-Meteo](https://open-meteo.com/) (data CC BY 4.0), cached for 30 minutes, with a 1.5 second limit. If it does not answer, the suggestions use the time of day alone and say nothing about weather. `WEATHER_ENABLED=false` turns it off.
+- Weather comes from [Open-Meteo](https://open-meteo.com/) (data CC BY 4.0), cached for 30 minutes, with a 1.5 second limit. The server's request can fail on a free host (it did here), so then the browser asks for the city centre itself and sends the reading back. If neither works, the suggestions use the time of day alone and say nothing about weather. `WEATHER_ENABLED=false` turns it off.
 - "What you like" is a count over your own past orders. Cancelled and group orders do not count. Your current restrictions always come first.
 - A request that names nothing ("something nice", "kuch accha") gets up to three of these picks and one question, without calling the model.
 - Meal and weather fit are judged from the dish name. They are rules of thumb.

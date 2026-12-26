@@ -272,6 +272,32 @@ def test_a_weather_failure_is_unknown_and_is_not_retried_at_once(monkeypatch):
     weather._cache.clear()
 
 
+def test_the_browser_can_supply_the_weather_only_when_the_server_cannot(server, make_user, monkeypatch):
+    token, _ = make_user()
+    url = f"{server[1]}/api/recommendations"
+    auth = {"Authorization": f"Bearer {token}"}
+    rain = {"temp_c": 24.4, "weather_code": 61}
+
+    def get(**params):
+        return httpx.get(url, headers=auth, params=params)
+
+    def fail(*_):
+        raise TimeoutError
+
+    assert get(**rain).json()["weather"] is None and get().json()["weather_url"] is None  # turned off: ignored
+    monkeypatch.setattr(get_settings(), "weather_enabled", True)
+    monkeypatch.setattr(weather, "_fetch", fail)
+    weather._cache.clear()
+    assert "latitude=12.97" in get().json()["weather_url"]
+    told = get(**rain).json()
+    assert told["weather"] == {"temp_c": 24, "condition": "rain"} and told["weather_url"] is None
+    assert get(temp_c=999, weather_code=61).status_code == 422
+    weather._cache.clear()
+    monkeypatch.setattr(weather, "_fetch", lambda *_: {"temperature_2m": 31, "weather_code": 0})
+    assert get(**rain).json()["weather"] == {"temp_c": 31, "condition": "clear"}  # the server's own reading wins
+    weather._cache.clear()
+
+
 def test_suggestions_need_a_signed_in_user(server):
     assert httpx.get(f"{server[1]}/api/recommendations").status_code == 401
 

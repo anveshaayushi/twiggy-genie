@@ -16,7 +16,19 @@ export function ForNow() {
   const { call, profile, rev } = useStore();
   const [now, setNow] = useState(null);
   useEffect(() => {
-    if (profile) call("/api/recommendations").then(setNow).catch(() => {}); // the page works without it
+    if (!profile) return;
+    let stale = false;
+    const show = (data) => { if (!stale) setNow(data); };
+    (async () => {
+      const first = await call("/api/recommendations");
+      show(first);
+      if (!first.weather_url) return;
+      // The server could not get the weather, so ask from here. Only the city centre is sent, never your location.
+      const { current: sky } = await (await fetch(first.weather_url, { signal: AbortSignal.timeout(4000) })).json();
+      const reading = new URLSearchParams({ temp_c: sky.temperature_2m, weather_code: sky.weather_code, precipitation: sky.precipitation ?? 0 });
+      show(await call(`/api/recommendations?${reading}`));
+    })().catch(() => {}); // the page works without it
+    return () => { stale = true; };
   }, [profile, rev]);
   if (!now?.picks.length) return null;
   const name = savedName();

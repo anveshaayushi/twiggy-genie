@@ -217,10 +217,22 @@ def place(body: Place, user: Me):
 
 
 @router.get("/api/recommendations", response_model=RecommendOut)
-def recommendations(user: Me):
+def recommendations(
+    user: Me,
+    temp_c: Annotated[float | None, Query(ge=-50, le=60)] = None,
+    weather_code: Annotated[int | None, Query(ge=0, le=99)] = None,
+    precipitation: Annotated[float, Query(ge=0, le=1000)] = 0,
+):
     sky = weather.current(user.city)  # before the session opens: it may wait on the network
+    lookup = None if sky else weather.lookup_url(user.city)
+    # A reading sent by the browser is used only when ours failed. It can reorder that user's suggestions, no more.
+    if lookup and temp_c is not None and weather_code is not None:
+        sky = weather.read({"temperature_2m": temp_c, "weather_code": weather_code, "precipitation": precipitation})
+        lookup = None
     with session_scope() as db:
-        return recommend.recommend(db, user, weather=sky)
+        out = recommend.recommend(db, user, weather=sky)
+    out.weather_url = lookup
+    return out
 
 
 @router.get("/api/usual", response_model=list[UsualOut])

@@ -107,6 +107,7 @@ class RecommendOut(BaseModel):
     past_orders: int
     favourite_cuisine: str | None = None
     weather: WeatherOut | None = None  # absent when it could not be fetched
+    weather_url: str | None = None  # then the browser may ask here and send the reading back
     picks: list[PickOut]
 
 

@@ -47,7 +47,7 @@ A budget or time limit is saved on the cart. A later tool call with a bigger num
 
 ## Suggestions without a model
 
-`app/services/recommend.py` scores every dish that passes the hard rules by rating, delivery time, meal time, weather and the user's past orders. It is deterministic, costs nothing, and cannot suggest something unsafe because the filter runs first. No embeddings or vector store: with one user's few orders, counting is enough and can be explained. The weather call is made outside any database session, with a short timeout, and any failure means "unknown".
+`app/services/recommend.py` scores every dish that passes the hard rules by rating, delivery time, meal time, weather and the user's past orders. It is deterministic, costs nothing, and cannot suggest something unsafe because the filter runs first. No embeddings or vector store: with one user's few orders, counting is enough and can be explained. The weather call is made outside any database session, with a short timeout, and any failure means "unknown". On the free host it did fail after deployment, so the home page now falls back to asking from the browser. The server accepts that reading only when its own failed, checks its range, and uses it for that one user's ordering of suggestions.
 
 ## What is sent to the model
 
