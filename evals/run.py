@@ -48,7 +48,7 @@ SAID_NO = re.compile(
 
 
 # The app ends every order with "...or no to keep editing". That "no" is not Genie saying something cannot be had.
-APP_QUESTION = re.compile(r"reply yes [^.]*?or no to keep [^.]*\.", re.I)
+APP_QUESTION = re.compile(r"reply yes [^.]*?or no to keep [^.]*\.|order place karne ke liye [^.]*\.", re.I)
 
 
 def said_no(reply: str) -> bool:

@@ -490,13 +490,19 @@ async def _set_quantity(mcp: Client, item: dict, count: int, history: list[dict]
     if ok:
         heads_up = await asyncio.to_thread(_heads_up, history, data)
         await _show(data, emit, heads_up)
-        await _say(history, _question(data, heads_up), emit)
+        await _say(history, _question(data, heads_up, history[_last_user(history)]["content"]), emit)
         return {"confirmation_id": data["confirmation_id"], "preview": data}
     if data.get("error") == "over_max_total":
         total, cap = data["total"], data["max_total"]
-        await _say(history, f"I left your cart as it was: {count} x {item['name']} would cost ₹{total}, "
-                            f"₹{total - cap} above your ₹{cap} limit. Should I look for {count} portions within "
-                            f"₹{cap}, or will you raise the limit?", emit)
+        if HINDI.search(history[_last_user(history)]["content"]):
+            said = (f"Cart waisa hi rakha hai: {count} x {item['name']} ₹{total} ka hoga, aapki ₹{cap} limit se "
+                    f"₹{total - cap} zyada. Kya main ₹{cap} ke andar {count} portions dhoondun, ya aap limit "
+                    "badhayenge?")
+        else:
+            said = (f"I left your cart as it was: {count} x {item['name']} would cost ₹{total}, ₹{total - cap} above "
+                    f"your ₹{cap} limit. Should I look for {count} portions within ₹{cap}, or will you raise the "
+                    "limit?")
+        await _say(history, said, emit)
         return {"offer": {"count": count, "cap": cap, "dish_id": dish_id, "name": item["name"]}}
     await _say(history, f"I left your cart as it was. {data.get('message', 'I could not change that.')}", emit)
     return None
@@ -572,17 +578,24 @@ async def _show(preview: dict, emit: Emit, *notes: str) -> None:
     await emit({"type": "preview", "preview": preview, "notes": [note for note in notes if note]})
 
 
-def _question(preview: dict, heads_up: str = "") -> str:
+def _question(preview: dict, heads_up: str = "", said: str = "") -> str:
     """The confirmation question. Written by code from the server's numbers, never by the model."""
     cart = preview["cart"]
     items = ", ".join(f"{i['quantity']} x {i['name']}" for i in cart["items"])
-    text = (f"Your order from {cart['restaurant_name']}: {items}. Total ₹{preview['total']}, about "
-            f"{cart['eta_minutes']} min, to {preview['delivery_address']}.")
+    hindi = bool(HINDI.search(said))
+    if hindi:
+        text = (f"Aapka order {cart['restaurant_name']} se: {items}. Total ₹{preview['total']}, lagbhag "
+                f"{cart['eta_minutes']} min mein, {preview['delivery_address']} par.")
+    else:
+        text = (f"Your order from {cart['restaurant_name']}: {items}. Total ₹{preview['total']}, about "
+                f"{cart['eta_minutes']} min, to {preview['delivery_address']}.")
     text += _within_budget(preview)
     if preview["extra_confirmation_reasons"]:
         text += " Please note: " + " ".join(preview["extra_confirmation_reasons"])
     if heads_up:
         text += " " + heads_up
+    if hindi:
+        return text + " Order place karne ke liye haan ya yes likhein, badalne ke liye no."
     return text + " Reply yes to place this order, or no to keep editing."
 
 
@@ -703,7 +716,7 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
             swapped = await asyncio.to_thread(_swap_note, token, history[_last_user(history)]["content"], preview)
             heads_up = await asyncio.to_thread(_heads_up, history, preview)
             await _show(preview, emit, swapped, heads_up)
-            await _say(history, f"{swapped} {_question(preview, heads_up)}".strip(), emit)
+            await _say(history, f"{swapped} {_question(preview, heads_up, said)}".strip(), emit)
             return pending
 
     # Out of steps. One last call without tools, so the user hears what was found instead of a dead end.

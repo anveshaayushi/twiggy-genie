@@ -4,6 +4,7 @@ Each tool is a thin wrapper. The rules live in app/services, so this layer canno
 """
 
 import json
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated
@@ -14,16 +15,18 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import ToolAnnotations
 from pydantic import Field
-from sqlalchemy.exc import StatementError
+from sqlalchemy.exc import DataError, DBAPIError, StatementError
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
 from app import auth
 from app.config import get_settings
 from app.db import session_scope
-from app.errors import BAD_INPUT, DomainError
+from app.errors import BAD_INPUT, OUR_FAULT, DomainError
 from app.schemas import MAX_MINUTES, MAX_RUPEES, CartOut, Diet, MenuOut, OrderOut, PreviewOut, SearchOut
 from app.services import cart, catalog, orders, users
+
+log = logging.getLogger(__name__)
 
 INSTRUCTIONS = """Twiggy food delivery. You act for one signed-in user; their diet, allergies, city and budget
 are already known and enforced by the server.
@@ -62,8 +65,12 @@ def acting_user(ctx: Context) -> Iterator[tuple]:
             yield db, user
     except DomainError as error:
         raise ToolError(json.dumps(error.as_dict(), ensure_ascii=False)) from error
-    except (StatementError, UnicodeError) as error:  # input the database cannot store
-        raise ToolError(json.dumps(BAD_INPUT)) from error
+    except (StatementError, UnicodeError) as error:
+        # DataError and friends mean input the database cannot store. Any other database error is ours, not theirs.
+        ours = isinstance(error, DBAPIError) and not isinstance(error, DataError)
+        if ours:
+            log.exception("database error in a tool call")
+        raise ToolError(json.dumps(OUR_FAULT if ours else BAD_INPUT)) from error
 
 
 def reject_unknown_arguments(mcp: MCPServer) -> None:

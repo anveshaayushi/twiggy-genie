@@ -330,3 +330,47 @@ def test_yes_sent_twice_at_once_places_one_order(talk):
     with ThreadPoolExecutor(2) as pool:
         list(pool.map(talk, ["yes", "yes"]))
     assert len(talk.orders()) == 1
+
+
+def test_a_hinglish_order_is_asked_in_hinglish_and_haan_places_it(talk):
+    d = find_dish()
+    talk.model.replies = [Reply(tool_calls=[call("add_to_cart", dish_id=d.id), call("preview_order")])]
+    said = text(talk("ek dosa mangwa do"))
+    assert "Aapka order" in said and "haan" in said and not talk.orders()
+    talk("haan")
+    assert len(talk.orders()) == 1
+
+
+def test_an_edit_that_breaks_the_limit_leaves_nothing_to_say_yes_to(talk):
+    d = find_dish()
+    talk.model.replies = [Reply(tool_calls=[call("add_to_cart", dish_id=d.id), call("preview_order")])]
+    talk(f"get me dinner under {d.price}")
+    talk("make it three")
+    talk.model.replies = [Reply(content="Yes to what?")]
+    talk("yes")
+    assert talk.orders() == [] and cart_of(talk)["items"][0]["quantity"] == 1
+
+
+def test_a_database_failure_places_nothing_and_says_so(talk, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    prepare(talk.model)
+    talk("get me dinner")
+
+    def down(*args, **kwargs):
+        raise OperationalError("insert", {}, Exception("connection lost"))
+
+    monkeypatch.setattr(orders, "record_order", down)
+    events = talk("yes")
+    assert talk.orders() == [] and not of(events, "order")
+    assert "went wrong on our side" in text(events) and "connection lost" not in str(events)
+
+
+def test_two_adds_at_once_are_both_counted(make_user):
+    from concurrent.futures import ThreadPoolExecutor
+
+    _, user = make_user()
+    d = find_dish()
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(lambda _: run(cart.add_to_cart, user, d.id), range(2)))
+    assert run(cart.view_cart, user).items[0].quantity == 2

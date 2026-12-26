@@ -1,4 +1,6 @@
 BAD_INPUT = {"error": "invalid_input", "message": "That input has characters or values that cannot be stored."}
+OUR_FAULT = {"error": "temporarily_unavailable",
+             "message": "Something went wrong on our side. Check your cart and orders, then try again."}
 
 
 class DomainError(Exception):
