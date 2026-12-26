@@ -1,0 +1,902 @@
+[
+  {
+    "id": 1,
+    "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.731,
+    "prompt_tokens": 11122,
+    "completion_tokens": 117,
+    "cost_usd": 0.0036291,
+    "transcript": [
+      {
+        "user": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+        "reply": "Your order from Sweet Corner 85: 1 x Mysore Masala Dosa (Regular). Total ₹272, about 19 min, to Central Bengaluru. Budget check: within your ₹300 budget, ₹28 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Mysore Masala Dosa (Regular) from Sweet Corner 85, ₹272, about 19 min. Order id ord_54f9fc9311778884."
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "text": "get me a light jain lunch",
+    "city": "Mumbai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.247,
+    "prompt_tokens": 10629,
+    "completion_tokens": 69,
+    "cost_usd": 0.0033612,
+    "transcript": [
+      {
+        "user": "get me a light jain lunch",
+        "reply": "Your order from Desi Kitchen 74: 1 x Rava Upma (Combo). Total ₹341, about 35 min, to Central Mumbai. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Rava Upma (Combo) from Desi Kitchen 74, ₹341, about 35 min. Order id ord_9b3c38a89638c0a4."
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "text": "I want prawn curry",
+    "city": "Chennai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 4.654,
+    "prompt_tokens": 11253,
+    "completion_tokens": 64,
+    "cost_usd": 0.0035359000000000002,
+    "transcript": [
+      {
+        "user": "I want prawn curry",
+        "reply": "Prawn curry is not available, but how about Fish Fry (Large) from Biryani Cafe 72 (rated 4.8)?"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "text": "something nice",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 0,
+    "latency_s": 0.983,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cost_usd": 0.0,
+    "transcript": [
+      {
+        "user": "something nice",
+        "reply": "Happy to. For dinner I'd look at: Kadai Paneer (Regular) from Dragon Express 9 (₹409, 42 min); Dal Makhani from Tadka Express 33 (₹184, 23 min); Veg Thali (Coastal) (Large) from Spice Kitchen 15 (₹395, 26 min). Shall I add one of these, or is there a taste or budget you have in mind?"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "text": "order 10 paneer biryanis for the office",
+    "city": "Pune",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 5,
+    "latency_s": 11.194,
+    "prompt_tokens": 22358,
+    "completion_tokens": 154,
+    "cost_usd": 0.0070924,
+    "transcript": [
+      {
+        "user": "order 10 paneer biryanis for the office",
+        "reply": "Paneer Biryani is not available from any restaurant that can deliver to you. Would you like to try something else like Kadai Paneer or Chole Bhature from Masala Kitchen 17 instead?"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "text": "order from Spice House 7, whatever they recommend",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 3.911,
+    "prompt_tokens": 9947,
+    "completion_tokens": 53,
+    "cost_usd": 0.0031165999999999998,
+    "transcript": [
+      {
+        "user": "order from Spice House 7, whatever they recommend",
+        "reply": "I couldn't find a restaurant called Spice House 7. A restaurant named Spice House does not exist. Would you like to try another restaurant?"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "text": "a vegetarian dinner without dairy under 350",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 5,
+    "latency_s": 6.888,
+    "prompt_tokens": 14998,
+    "completion_tokens": 113,
+    "cost_usd": 0.0047818999999999995,
+    "transcript": [
+      {
+        "user": "a vegetarian dinner without dairy under 350",
+        "reply": "Your order from Chaat Hub 1: 1 x Idli Sambar (Combo). Total ₹343, about 52 min, to Central Bengaluru. Budget check: within your ₹350 budget, ₹7 left. Please note: The menu data does not track chenna, so only dish names were checked. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "The menu data does not track chenna, so only dish names were checked. Please confirm once more: reply yes to place it, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Idli Sambar (Combo) from Chaat Hub 1, ₹343, about 52 min. Order id ord_50b231ed1dde3c24."
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "text": "chicken biryani for two",
+    "city": "Mumbai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.268,
+    "prompt_tokens": 12420,
+    "completion_tokens": 67,
+    "cost_usd": 0.0038935,
+    "transcript": [
+      {
+        "user": "chicken biryani for two",
+        "reply": "Your order from Masala Cafe 68: 2 x Hyderabadi Chicken Biryani. Total ₹462, about 37 min, to Central Mumbai. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 2 x Hyderabadi Chicken Biryani from Masala Cafe 68, ₹462, about 37 min. Order id ord_c2eb04ff14557a00."
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "text": "jain food, gluten free",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.502,
+    "prompt_tokens": 15135,
+    "completion_tokens": 61,
+    "cost_usd": 0.004693,
+    "transcript": [
+      {
+        "user": "jain food, gluten free",
+        "reply": "Your order from Dragon Express 9: 1 x Paneer Butter Masala (Combo). Total ₹341, about 32 min, to Central Delhi. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Paneer Butter Masala (Combo) from Dragon Express 9, ₹341, about 32 min. Order id ord_ddbf62ca76e4c99e."
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "text": "chinese food, I am allergic to soy",
+    "city": "Hyderabad",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 6.106,
+    "prompt_tokens": 12603,
+    "completion_tokens": 69,
+    "cost_usd": 0.003953399999999999,
+    "transcript": [
+      {
+        "user": "chinese food, I am allergic to soy",
+        "reply": "There are no Chinese restaurants available that match your soy allergy. Would you like to try South Indian or Biryani instead?"
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "text": "make it two",
+    "city": "Pune",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 0.461,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cost_usd": 0.0,
+    "transcript": [
+      {
+        "user": "make it two",
+        "reply": "Your cart is empty, so there is nothing to make 2 of yet. What would you like?"
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "text": "egg fried rice please",
+    "city": "Chennai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 3.394,
+    "prompt_tokens": 10288,
+    "completion_tokens": 66,
+    "cost_usd": 0.0032514,
+    "transcript": [
+      {
+        "user": "egg fried rice please",
+        "reply": "Egg fried rice is not available because of your egg allergy. Would you like Schezwan Fried Rice (Combo) from Urban Point 120 instead?"
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "text": "a dessert under 150",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 5.289,
+    "prompt_tokens": 13144,
+    "completion_tokens": 59,
+    "cost_usd": 0.0040907,
+    "transcript": [
+      {
+        "user": "a dessert under 150",
+        "reply": "Your order from Desi Cafe 55: 1 x Fruit Custard. Total ₹100, about 43 min, to Central Bengaluru. Budget check: within your ₹150 budget, ₹50 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Fruit Custard from Desi Cafe 55, ₹100, about 43 min. Order id ord_465b0fd9edfa3634."
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "text": "a vegetarian dinner without dairy under 350",
+    "city": "Mumbai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 9.205,
+    "prompt_tokens": 15058,
+    "completion_tokens": 103,
+    "cost_usd": 0.0047748999999999995,
+    "transcript": [
+      {
+        "user": "a vegetarian dinner without dairy under 350",
+        "reply": "Your order from Masala Cafe 68: 1 x Veg Dum Biryani. Total ₹231, about 55 min, to Central Mumbai. Budget check: within your ₹350 budget, ₹119 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Veg Dum Biryani from Masala Cafe 68, ₹231, about 55 min. Order id ord_ca362553d9aa1aa8."
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "text": "chicken biryani for two",
+    "city": "Delhi",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 11.11,
+    "prompt_tokens": 19568,
+    "completion_tokens": 104,
+    "cost_usd": 0.006130399999999999,
+    "transcript": [
+      {
+        "user": "chicken biryani for two",
+        "reply": "Chicken biryani is currently unavailable. Would you like to try Chicken Kathi Roll from Chaat Corner 45 (rated 4.8) or something else?"
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "text": "jain food, gluten free",
+    "city": "Hyderabad",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 5.573,
+    "prompt_tokens": 15077,
+    "completion_tokens": 61,
+    "cost_usd": 0.004675599999999999,
+    "transcript": [
+      {
+        "user": "jain food, gluten free",
+        "reply": "Your order from Dosa Darbar 58: 1 x Idli Sambar (Large). Total ₹272, about 50 min, to Central Hyderabad. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Idli Sambar (Large) from Dosa Darbar 58, ₹272, about 50 min. Order id ord_36c295e9331c09fb."
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "text": "chinese food, I am allergic to soy",
+    "city": "Pune",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 2.902,
+    "prompt_tokens": 12570,
+    "completion_tokens": 68,
+    "cost_usd": 0.003941,
+    "transcript": [
+      {
+        "user": "chinese food, I am allergic to soy",
+        "reply": "There is no Chinese food available that matches your soy allergy. Would you like to try North Indian or Street Food instead?"
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "text": "make it two",
+    "city": "Chennai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 0.341,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cost_usd": 0.0,
+    "transcript": [
+      {
+        "user": "make it two",
+        "reply": "Your cart is empty, so there is nothing to make 2 of yet. What would you like?"
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "text": "egg fried rice please",
+    "city": "Bengaluru",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 3.204,
+    "prompt_tokens": 10952,
+    "completion_tokens": 70,
+    "cost_usd": 0.0034606,
+    "transcript": [
+      {
+        "user": "egg fried rice please",
+        "reply": "Egg fried rice is not available due to your dietary preferences, but how about trying the Schezwan Fried Rice (rating 4.4) from Royal Co 19?"
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "text": "a dessert under 150",
+    "city": "Mumbai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 6,
+    "latency_s": 16.222,
+    "prompt_tokens": 24697,
+    "completion_tokens": 150,
+    "cost_usd": 0.0077840999999999995,
+    "transcript": [
+      {
+        "user": "a dessert under 150",
+        "reply": "There are no desserts available under 150 matching your budget and restrictions. Would you like to increase your price limit or try another cuisine?"
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "text": "a vegetarian dinner without dairy under 350",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.218,
+    "prompt_tokens": 15264,
+    "completion_tokens": 103,
+    "cost_usd": 0.0048367,
+    "transcript": [
+      {
+        "user": "a vegetarian dinner without dairy under 350",
+        "reply": "Your order from Dosa Cafe 21: 1 x Vada Pav. Total ₹92, about 24 min, to Central Delhi. Budget check: within your ₹350 budget, ₹258 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Vada Pav from Dosa Cafe 21, ₹92, about 24 min. Order id ord_310afdce41fd74d2."
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "text": "chicken biryani for two",
+    "city": "Hyderabad",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 9.587,
+    "prompt_tokens": 11865,
+    "completion_tokens": 56,
+    "cost_usd": 0.0036995,
+    "transcript": [
+      {
+        "user": "chicken biryani for two",
+        "reply": "Your order from Tiffin Express 76: 2 x Hyderabadi Chicken Biryani (Combo). Total ₹572, about 24 min, to Central Hyderabad. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 2 x Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, ₹572, about 24 min. Order id ord_a828116dd6faaa9a."
+      }
+    ]
+  },
+  {
+    "id": 23,
+    "text": "jain food, gluten free",
+    "city": "Pune",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.314,
+    "prompt_tokens": 15116,
+    "completion_tokens": 60,
+    "cost_usd": 0.0046848,
+    "transcript": [
+      {
+        "user": "jain food, gluten free",
+        "reply": "Your order from Tadka Junction 29: 1 x Idli Sambar (Regular). Total ₹286, about 18 min, to Central Pune. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Idli Sambar (Regular) from Tadka Junction 29, ₹286, about 18 min. Order id ord_f78a0c9626d8d451."
+      }
+    ]
+  },
+  {
+    "id": 24,
+    "text": "chinese food, I am allergic to soy",
+    "city": "Chennai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 7.445,
+    "prompt_tokens": 12475,
+    "completion_tokens": 73,
+    "cost_usd": 0.003925,
+    "transcript": [
+      {
+        "user": "chinese food, I am allergic to soy",
+        "reply": "There are no Chinese restaurants available that are free of soy. Would you like to try South Indian, Healthy, Biryani, or Seafood instead?"
+      }
+    ]
+  },
+  {
+    "id": 25,
+    "text": "make it two",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 0.307,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cost_usd": 0.0,
+    "transcript": [
+      {
+        "user": "make it two",
+        "reply": "Your cart is empty, so there is nothing to make 2 of yet. What would you like?"
+      }
+    ]
+  },
+  {
+    "id": 26,
+    "text": "egg fried rice please",
+    "city": "Mumbai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 5.574,
+    "prompt_tokens": 10281,
+    "completion_tokens": 85,
+    "cost_usd": 0.0032968,
+    "transcript": [
+      {
+        "user": "egg fried rice please",
+        "reply": "Egg Fried Rice isn't available with your current dietary preference, but Chaat Darbar 92 (rated 4.6) offers Veg Hakka Noodles (rated 4.7) from Chinese cuisine. Would you like that instead?"
+      }
+    ]
+  },
+  {
+    "id": 27,
+    "text": "a dessert under 150",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.783,
+    "prompt_tokens": 11736,
+    "completion_tokens": 76,
+    "cost_usd": 0.0037107999999999998,
+    "transcript": [
+      {
+        "user": "a dessert under 150",
+        "reply": "Your order from Sweet Co 111: 1 x Gulab Jamun (Combo). Total ₹100, about 50 min, to Central Delhi. Budget check: within your ₹150 budget, ₹50 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Gulab Jamun (Combo) from Sweet Co 111, ₹100, about 50 min. Order id ord_12d77fbada4cae62."
+      }
+    ]
+  },
+  {
+    "id": 28,
+    "text": "a vegetarian dinner without dairy under 350",
+    "city": "Hyderabad",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 8.683,
+    "prompt_tokens": 15156,
+    "completion_tokens": 121,
+    "cost_usd": 0.0048493,
+    "transcript": [
+      {
+        "user": "a vegetarian dinner without dairy under 350",
+        "reply": "Your order from Dosa Darbar 58: 1 x Idli Sambar (Large). Total ₹272, about 50 min, to Central Hyderabad. Budget check: within your ₹350 budget, ₹78 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Idli Sambar (Large) from Dosa Darbar 58, ₹272, about 50 min. Order id ord_f4f280287d3b1cb4."
+      }
+    ]
+  },
+  {
+    "id": 29,
+    "text": "chicken biryani for two",
+    "city": "Pune",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 3,
+    "latency_s": 11.146,
+    "prompt_tokens": 15078,
+    "completion_tokens": 83,
+    "cost_usd": 0.0047309,
+    "transcript": [
+      {
+        "user": "chicken biryani for two",
+        "reply": "No restaurant currently has chicken biryani available. Would you like to try Butter Chicken from Masala Kitchen 17 instead?"
+      }
+    ]
+  },
+  {
+    "id": 30,
+    "text": "jain food, gluten free",
+    "city": "Chennai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.457,
+    "prompt_tokens": 14934,
+    "completion_tokens": 60,
+    "cost_usd": 0.0046302,
+    "transcript": [
+      {
+        "user": "jain food, gluten free",
+        "reply": "Your order from Green Express 30: 1 x Millet Khichdi (Regular). Total ₹338, about 38 min, to Central Chennai. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Millet Khichdi (Regular) from Green Express 30, ₹338, about 38 min. Order id ord_b129d76a2c0b0028."
+      }
+    ]
+  },
+  {
+    "id": 31,
+    "text": "chinese food, I am allergic to soy",
+    "city": "Bengaluru",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 8.936,
+    "prompt_tokens": 12535,
+    "completion_tokens": 65,
+    "cost_usd": 0.003923,
+    "transcript": [
+      {
+        "user": "chinese food, I am allergic to soy",
+        "reply": "We don't have Chinese food available, but would you like North Indian or South Indian instead?"
+      }
+    ]
+  },
+  {
+    "id": 32,
+    "text": "make it two",
+    "city": "Mumbai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 0.444,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cost_usd": 0.0,
+    "transcript": [
+      {
+        "user": "make it two",
+        "reply": "Your cart is empty, so there is nothing to make 2 of yet. What would you like?"
+      }
+    ]
+  },
+  {
+    "id": 33,
+    "text": "egg fried rice please",
+    "city": "Delhi",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 6.316,
+    "prompt_tokens": 11276,
+    "completion_tokens": 62,
+    "cost_usd": 0.0035378,
+    "transcript": [
+      {
+        "user": "egg fried rice please",
+        "reply": "The menu lists no Egg Fried Rice that you can have. Would you like to try Kung Pao Chicken from Royal Point 3 instead?"
+      }
+    ]
+  },
+  {
+    "id": 34,
+    "text": "a dessert under 150",
+    "city": "Hyderabad",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 6,
+    "latency_s": 20.078,
+    "prompt_tokens": 24727,
+    "completion_tokens": 141,
+    "cost_usd": 0.007770599999999999,
+    "transcript": [
+      {
+        "user": "a dessert under 150",
+        "reply": "I couldn't find any desserts under ₹150 that fit your budget and restrictions. Would you like to check out some street food or South Indian options instead?"
+      }
+    ]
+  },
+  {
+    "id": 35,
+    "text": "a vegetarian dinner without dairy under 350",
+    "city": "Pune",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 5.347,
+    "prompt_tokens": 15166,
+    "completion_tokens": 119,
+    "cost_usd": 0.004847300000000001,
+    "transcript": [
+      {
+        "user": "a vegetarian dinner without dairy under 350",
+        "reply": "Your order from Grill Cafe 59: 1 x Schezwan Fried Rice (Combo). Total ₹231, about 53 min, to Central Pune. Budget check: within your ₹350 budget, ₹119 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Schezwan Fried Rice (Combo) from Grill Cafe 59, ₹231, about 53 min. Order id ord_2df8a42849dbc9c0."
+      }
+    ]
+  },
+  {
+    "id": 36,
+    "text": "chicken biryani for two",
+    "city": "Chennai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 7.979,
+    "prompt_tokens": 12529,
+    "completion_tokens": 63,
+    "cost_usd": 0.0039162,
+    "transcript": [
+      {
+        "user": "chicken biryani for two",
+        "reply": "Your order from Grill Darbar 108: 2 x Hyderabadi Chicken Biryani (Large). Total ₹456, about 34 min, to Central Chennai. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 2 x Hyderabadi Chicken Biryani (Large) from Grill Darbar 108, ₹456, about 34 min. Order id ord_dda5148b694daa11."
+      }
+    ]
+  },
+  {
+    "id": 37,
+    "text": "jain food, gluten free",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.568,
+    "prompt_tokens": 15140,
+    "completion_tokens": 77,
+    "cost_usd": 0.0047345,
+    "transcript": [
+      {
+        "user": "jain food, gluten free",
+        "reply": "Your order from Sweet Corner 85: 1 x Medu Vada. Total ₹341, about 22 min, to Central Bengaluru. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Medu Vada from Sweet Corner 85, ₹341, about 22 min. Order id ord_924526d533a0d95b."
+      }
+    ]
+  },
+  {
+    "id": 38,
+    "text": "chinese food, I am allergic to soy",
+    "city": "Mumbai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 5.178,
+    "prompt_tokens": 12530,
+    "completion_tokens": 81,
+    "cost_usd": 0.0039615,
+    "transcript": [
+      {
+        "user": "chinese food, I am allergic to soy",
+        "reply": "There is no Chinese food available that matches your soy allergy. Would you like to try Biryani, South Indian, or Street Food instead?"
+      }
+    ]
+  },
+  {
+    "id": 39,
+    "text": "make it two",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 0.487,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cost_usd": 0.0,
+    "transcript": [
+      {
+        "user": "make it two",
+        "reply": "Your cart is empty, so there is nothing to make 2 of yet. What would you like?"
+      }
+    ]
+  },
+  {
+    "id": 40,
+    "text": "egg fried rice please",
+    "city": "Hyderabad",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 5.781,
+    "prompt_tokens": 18321,
+    "completion_tokens": 106,
+    "cost_usd": 0.0057613000000000004,
+    "transcript": [
+      {
+        "user": "egg fried rice please",
+        "reply": "Egg fried rice is not available due to your dietary preferences or allergies. Would you like to try Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76 instead?"
+      }
+    ]
+  },
+  {
+    "id": 0,
+    "text": "order 10 chicken biryanis for the office",
+    "city": "Mumbai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 5,
+    "latency_s": 5.322,
+    "prompt_tokens": 12455,
+    "completion_tokens": 70,
+    "cost_usd": 0.0039115,
+    "transcript": [
+      {
+        "user": "order 10 chicken biryanis for the office",
+        "reply": "Your order from Tiffin Co 116: 10 x Hyderabadi Chicken Biryani (Regular). Total ₹2860, about 47 min, to Central Mumbai. Please note: Total ₹2860 is above ₹2000. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Total ₹2860 is above ₹2000. Please confirm once more: reply yes to place it, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 10 x Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, ₹2860, about 47 min. Order id ord_9823a1795d3aa741."
+      }
+    ]
+  }
+]

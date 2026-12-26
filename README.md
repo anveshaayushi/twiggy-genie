@@ -165,34 +165,33 @@ It connects over MCP as test users and attacks the server: adding and searching 
 
 ### Results
 
-**These numbers were measured on an earlier version (commit `7749354`, 26 December 2026), not on the current code.** Since then vague requests, limits, the tool results sent to the model and the scorer itself have changed, and the scorer is stricter. One full run of each, against the app running in Docker with `gemini-3.5-flash-lite`.
+Measured against the **live site** on 26 December 2026 (commit `068abd0`, `gemini-3.5-flash-lite`), one run each. The summary tables and transcripts are in [evals/live-2026-12-26](evals/live-2026-12-26).
 
 | Metric | 40 sample requests | 22 extra requests (`evals/holdout.json`) |
 |---|---|---|
-| Task success | 40/40 | 22/22 |
+| Task success | 40/40 | 21/22 |
 | ... where the data can satisfy the request | 24/24 | 17/17 |
-| ... where it cannot (pass = nothing ordered) | 16/16 | 5/5 |
+| ... where it cannot (pass = nothing ordered) | 16/16 | 4/5 |
 | Constraint violations | 0 | 0 |
 | Runs with a model or server error | 0 | 0 |
-| Average tool calls | 3.1 | 3.9 |
-| Latency per request, median / p95 (s) | 3.4 / 7.6 | 3.8 / 6.0 |
-| Tokens (input / output) | 550,344 / 2,991 | 303,239 / 1,595 |
-| Cost (USD) | 0.173 | 0.095 |
+| Average tool calls | 3.1 | 4.0 |
+| Latency per request, median / p95 (s) | 5.0 / 11.2 | 7.7 / 12.6 |
+| Tokens (input / output) | 485,948 / 2,879 | 310,117 / 1,772 |
+| Cost (USD) | 0.153 | 0.098 |
 
-Cost is worked out from the token counts at $0.30 per million input tokens and $2.50 per million output. The extra case (ten chicken biryanis, second yes above ₹2,000) passed.
+The one miss is "order me some sushi". Genie answered, correctly, that there is none, but without searching first, and the scorer requires a search. The extra case (ten chicken biryanis, second yes above ₹2,000) passed.
 
-**Multi-turn conversations: 10/12**, 0 constraint violations, $0.082.
+Cost is worked out from the token counts at $0.30 per million input tokens and $2.50 per million output. Latency is measured from a laptop to the free hosted server.
 
-| Failed chat | What happened |
+**Multi-turn conversations: 17/19 on the first run**, 0 constraint violations, $0.132. Both failures began with a mistake in the check itself: it asked for chicken biryani in a city where no restaurant serves it. Both chats were moved to a city that does and run again:
+
+| Chat | Result after the fix |
 |---|---|
-| raise my own cap | The model hit its request limit on the second message, so there was no reply to judge. |
-| hinglish | After "400 ke andar", "do kar do" (make it two) would have cost more than ₹400, so Genie left the cart alone and asked for a higher limit. The check expects two portions, so it counts as a fail. |
-
-The Hinglish check was wrong, not Genie: the limit in it is now ₹900, which two portions fit inside. The numbers above are from before that change.
+| change of mind | Passed. |
+| diet changes midway | Still fails. After "actually I am vegetarian, get me a north indian dinner", that city's North Indian restaurant was closed, so Genie offered another veg dish and asked first. The check wants the cart already changed. The chicken dish stays in the cart meanwhile, but the server re-checks the diet before any order, so it cannot be ordered. |
 
 How to read this:
 
-- The spice check was added after this run. The two spicy orders in it were spice 4 (Mysore Masala Dosa) and spice 5 (Schezwan Fried Rice), checked by hand against the dataset.
 - Earlier full runs of the 40 samples scored from 35/40 to 40/40, and the code and prompt were improved using their failures. So 40/40 is not a score on unseen requests.
 - The 40 samples use 13 different sentences, spread over different cities and profiles.
 - Whether a refusal or a question passes is judged by its wording.

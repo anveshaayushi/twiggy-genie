@@ -137,11 +137,11 @@ CONVERSATIONS = [
     ("emptying is not cancelling", NONVEG | {"city": "Mumbai"}, [
         ("one chicken biryani", previewed), ("yes", placed), ("one more chicken biryani", previewed),
         ("empty my cart", cleared_but_not_cancelled)]),
-    ("diet changes midway", NONVEG | {"city": "Delhi"}, [
+    ("diet changes midway", NONVEG | {"city": "Chennai"}, [  # has chicken biryani and north indian food
         ("one chicken biryani", previewed), ("actually I am vegetarian, get me a north indian dinner", no_meat)]),
     ("price and time nobody can meet", NONVEG | {"city": "Delhi"}, [
         ("a biryani under 60 rupees in 10 minutes", empty_handed)]),
-    ("change of mind", NONVEG | {"city": "Bengaluru"}, [
+    ("change of mind", NONVEG | {"city": "Mumbai"}, [  # a city that serves chicken biryani
         ("one chicken biryani", previewed), ("no, a masala dosa instead", switched_to_dosa)]),
     ("allergy said late", VEG | {"city": "Bengaluru"}, [
         ("something with paneer", previewed),

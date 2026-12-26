@@ -1,0 +1,40 @@
+[
+  {
+    "name": "diet changes midway",
+    "passed": false,
+    "failed_at": "turn 2: 'actually I am vegetarian, get me a north indian dinner'",
+    "violations": [],
+    "tool_calls": 9,
+    "latency_s": 18.482,
+    "cost_usd": 0.0162372,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Grill Darbar 108: 1 x Hyderabadi Chicken Biryani (Large). Total ₹228, about 34 min, to Central Chennai. Budget check: within your ₹1500 budget, ₹1272 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "actually I am vegetarian, get me a north indian dinner",
+        "reply": "North Indian restaurants are currently closed, but Masala House 60 has vegetarian Veg Dum Biryani rated 4.7. Would you like that instead?"
+      }
+    ]
+  },
+  {
+    "name": "change of mind",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 6,
+    "latency_s": 14.08,
+    "cost_usd": 0.0083217,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Masala Cafe 68: 1 x Hyderabadi Chicken Biryani. Total ₹231, about 37 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1269 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "no, a masala dosa instead",
+        "reply": "Your order from Desi Kitchen 74: 1 x Mysore Masala Dosa (Large). Total ₹272, about 42 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1228 left. Reply yes to place this order, or no to keep editing."
+      }
+    ]
+  }
+]
