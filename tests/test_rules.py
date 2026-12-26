@@ -111,3 +111,20 @@ def test_next_opening_is_the_soonest_one_after_now():
     assert rules.next_opening(hours, ist(12)) == "18:00"
     assert rules.next_opening(hours, ist(23, 30)) == "10:00"  # tomorrow
     assert rules.next_opening([], ist(3)) is None
+
+
+@pytest.mark.parametrize("message, limit", [
+    ("I only have ₹300", 300), ("I have 300 rupees.", 300), ("I've got only Rs 250, something spicy", 250),
+    ("we only have 500 rupees for lunch", 500), ("mere paas sirf 300 rupaye hain", 300),
+    ("I have ₹400 to spend", 400),
+])
+def test_money_in_hand_is_a_limit(message, limit):
+    assert rules.stated_limits(message) == {"max_total": limit}
+
+
+@pytest.mark.parametrize("message", [
+    "I have a ₹200 coupon", "I have ₹100 off on this", "I have 3 friends coming", "I have 300 reasons to order",
+    "do you have ₹200 meals?", "I have had rupees 300 worth of this before",
+])
+def test_other_mentions_of_money_are_not_a_limit(message):
+    assert rules.stated_limits(message) == {}

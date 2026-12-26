@@ -38,12 +38,12 @@ _ALLERGEN_WORDS = [
     (r"\btil\b|तिल", ["sesame"]),
 ]
 # Words that carry no food meaning in "I am allergic to ...". Whatever else is left is kept as an allergen.
-_FILLER = set("""a alergic alergy allergen allergens allergic allergies allergy am an and any anything are at avoid bad be can cannot
-    cant contain containing contains disease do dont eat eating food foods for free from get had has have i in intolerance
-    intolerant is it items kind kindly me mild my na nil no none not nothing of oil on or please products protein reaction
-    sauce seed seeds sensitive sensitivity severe severely strictly the to too type very with without based
-    aur bagair bhi bina hai hain ho hoon hu hun ka ke ki ko koi kuch mat mera meri mujhe nahi nahin na se wala
-    और का की के को मुझे से है हूं हूँ नहीं बिना एलर्जी""".split())
+_FILLER = set("""a alergic alergy allergen allergens allergic allergies allergy am an and any anything are at
+    avoid bad be can cannot cant contain containing contains disease do dont eat eating food foods for free from
+    get had has have i in intolerance intolerant is it items kind kindly me mild my na nil no none not nothing
+    of oil on or please products protein reaction sauce seed seeds sensitive sensitivity severe severely
+    strictly the to too type very with without based aur bagair bhi bina hai hain ho hoon hu hun ka ke ki ko koi
+    kuch mat mera meri mujhe nahi nahin na se wala और का की के को मुझे से है हूं हूँ नहीं बिना एलर्जी""".split())
 
 
 # Higher number = stricter. A request can move a user up this ladder, never down.
@@ -144,7 +144,8 @@ _VEGAN = re.compile(
     r"|\b(?:something|anything|only)\s+vegan\b", re.I)
 # "no peanut chikki" or "no egg fried rice" turns down a dish; it does not report an allergy.
 _A_DISH = re.compile(
-    r"(?:(?!(?:and|or|aur|ya|in|on|with|ke|ka|ki|wala|wali|se)\b)\w+[ -]){1,2}?(?:chikki|biryani|rice|rolls?|curry|masala|noodles|salad|tikka"
+    r"(?:(?!(?:and|or|aur|ya|in|on|with|ke|ka|ki|wala|wali|se)\b)\w+[ -]){1,2}?"
+    r"(?:chikki|biryani|rice|rolls?|curry|masala|noodles|salad|tikka"
     r"|thali|custard|paratha|toast|shake|dosa|manchurian|bhaji|puri|chaat|fry)\b", re.I)
 
 
@@ -313,6 +314,13 @@ _MONEY_WITH_CURRENCY = [
     re.compile(rf"{_CUE}\s*{_NUMBER}\s*(?:₹|(?:rs|inr|rupees?|bucks)\b){_PER_ITEM}", re.I),
 ]
 _MONEY_BARE = re.compile(rf"{_CUE}\s*{_NUMBER}{_PER_ITEM}{_OTHER_UNIT}", re.I)
+# "I only have ₹300": the money in hand is the limit. It needs a currency word and must end the thought or go on
+# to spending it, so "I have a ₹200 coupon" or "I have ₹50 off" is not read as a limit.
+_AMOUNT = rf"(?:{_CURRENCY}\s*{_NUMBER}|{_NUMBER}\s*(?:₹|(?:rs|inr|rupees?|rupaye|bucks)\b))"
+_SPENDING = r"(?=\s*(?:[.,;!]|$|only\b|to spend\b|for (?:lunch|dinner|breakfast|food|this|it)\b))"
+_IN_HAND = re.compile(
+    rf"\b(?:i|we)(?:['\u2019]ve)?\s+(?:only |just )?(?:have got |have |got )(?:only |just )?{_AMOUNT}{_SPENDING}"
+    rf"|\bmere paas\s+(?:sirf |bas )?{_AMOUNT}(?=\s*(?:[.,;!]|$|hai\b|hain\b|he\b))", re.I)
 _MONEY_HINGLISH = re.compile(rf"{_NUMBER}\s*(?:₹|rs|rupees|rupaye)?\s*(?:ke andar|se kam|tak)\b", re.I)
 _MINUTES = re.compile(
     r"\b(?:in|within|under|less than)\s+(?:\d{1,3}\s*(?:-|–|to)\s*)?(\d{1,3})\s*(?:min|mins|mts|minutes)\b", re.I)
@@ -456,6 +464,7 @@ def stated_limits(message: str) -> dict[str, int]:
         if value >= (100 if match.group(1).lower() == "within" else 50):
             money.append(value)
     money += [v for m in _MONEY_HINGLISH.finditer(message) if (v := number(m.group(1))) >= 50]
+    money += [v for m in _IN_HAND.finditer(message) if (v := number(next(g for g in m.groups() if g))) >= 50]
 
     found = {}
     if money := [v for v in money if 0 < v <= 1_000_000]:
