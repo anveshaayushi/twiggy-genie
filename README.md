@@ -113,7 +113,7 @@ python evals/conversations.py --base-url http://localhost:8000 --runs 3 --delay 
 
 ### Results
 
-26 December 2026, commit `7749354`, one full run of each, against the app running in Docker with a Gemini model.
+26 December 2026, commit `7749354`, one full run of each, against the app running in Docker with `gemini-3.5-flash-lite`.
 
 | Metric | 40 sample requests | 22 extra requests (`evals/holdout.json`) |
 |---|---|---|
