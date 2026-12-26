@@ -17,6 +17,8 @@ function reduce(turn, event, rev) {
       // After a preview, order or refusal the server repeats it as text. The cards already say it:
       // anything the numbers alone do not show arrives as the preview's notes.
       return turn.preview || turn.order || turn.second || turn.refused ? turn : { ...turn, text: turn.text + event.text };
+    case "notice":
+      return { ...turn, notice: event.text };
     case "retract":
       return { ...turn, text: "" };
     case "tool_call":
@@ -88,6 +90,7 @@ export function useChat({ token, rev, onCart, onOrder, onSettled, onExpired }) {
     if (voice !== undefined) setAloud(voice);
     quiet();
     let said = ""; // every word of this reply, including the order question the preview card shows
+    let notice = ""; // shown apart from the reply, so it is not taken back with it
     setBusy(true);
     setTurns((list) => [...list, newTurn(text)]);
     try {
@@ -98,6 +101,7 @@ export function useChat({ token, rev, onCart, onOrder, onSettled, onExpired }) {
           if (event.type === "tool_result" && event.name === "add_to_cart" && event.ok) onCart(event.result);
           if (event.type === "order") onOrder(event.order);
           if (event.type === "token") said += event.text;
+          if (event.type === "notice") notice = `${event.text} `;
           if (event.type === "retract") said = "";
           if (event.type === "error") said += ` ${event.message}`;
           const now = rev.current; // read now: React may run the update later
@@ -111,7 +115,7 @@ export function useChat({ token, rev, onCart, onOrder, onSettled, onExpired }) {
       last((turn) => ({ ...turn, done: true }));
       working.current = false;
       setBusy(false);
-      if (reading.current) speak(said);
+      if (reading.current) speak(notice + said);
       onSettled();
     }
   }

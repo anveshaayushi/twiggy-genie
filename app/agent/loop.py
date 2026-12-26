@@ -16,6 +16,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from app import rules
 from app.agent import consent, limits
+from app.agent.browse import is_browsing
 from app.agent.named import dish_names, named_dishes, other_place, unknown_place
 from app.agent.vague import is_vague
 from app.db import session_scope
@@ -107,6 +108,24 @@ OUT_OF_STEPS = """
 You have no more tool calls for this message, and no order has been prepared. In one or two short sentences, say
 what you looked for and what you could or could not find, and ask one question about how to go on."""
 
+BROWSING = """
+
+The user is asking what there is, not ordering. Search, name two or three good options with price and delivery time,
+and ask which one to add. You cannot add to the cart in this turn."""
+
+SEARCH_FIRST = """
+
+You were about to say something is not available without searching. Call search_restaurants first, then offer the
+closest thing the search shows, or say that nothing fits."""
+
+# A reply that says something cannot be had. It should come after a search, with a real alternative.
+SAYS_UNAVAILABLE = re.compile(
+    r"\b(?:we|twiggy|they)\s+(?:do not|don['\u2019]?t|does not|doesn['\u2019]?t)\s+(?:have|serve|offer)\b"
+    r"|\b(?:not|isn['\u2019]?t|aren['\u2019]?t)\s+(?:available|on\s+(?:the|our|twiggy['\u2019]?s)\s+menus?)\b"
+    r"|\bthere(?:['\u2019]s| is| are)\s+no\b(?!\s+(?:need|problem|order|past|extra|delivery|charge|fee))"
+    r"|\bno\s+[\w ]{1,25}?\s(?:on|in)\s+(?:the|our|twiggy['\u2019]?s)\s+menus?\b"
+    r"|\bnahin?\s+(?:milega|milegi|milta|milti)\b", re.I)
+
 ASKS_FOR_USUAL = re.compile(
     r"\b(usual|same as (my )?last (time|order)|same again"
     r"|order (it |that )?again|reorder|repeat (my )?(last )?order)\b",
@@ -185,6 +204,27 @@ def _remember(user_id: str, message: str) -> dict[str, int]:
                                        raise_limits=True, **stated)  # their own words can raise their own limit
         caps = {"max_total": cart.max_total, "max_eta_minutes": cart.max_eta_minutes, "max_sweet": cart.max_sweet}
         return {name: cap for name, cap in caps.items() if cap is not None}
+
+
+def _drop_ruled_out(user_id: str, token: str, message: str) -> str:
+    """Take out of the cart what a diet or allergy stated in this message rules out. Returns what to tell the user."""
+    if not (rules.stated_diet(message) or rules.stated_allergies(message)):
+        return ""
+    with session_scope() as db:
+        cart = cart_service.lock_cart(db, user_id)
+        diet, allergens = cart_service.effective_limits(users.authenticate(db, token), cart)
+        gone = [(item, reason) for item in cart.items if (reason := rules.violation(item.dish, diet, allergens))]
+        if not gone:
+            return ""
+        names = " and ".join(item.dish.name for item, _ in gone)
+        why = (f" because it {gone[0][1]}." if len(gone) == 1 else
+               ": " + "; ".join(f"{item.dish.name} {reason}" for item, reason in gone) + ".")
+        for item, _ in gone:
+            cart.items.remove(item)
+        cart.version += 1
+    if HINDI.search(message):
+        return f"Maine cart se {names} nikaal diya hai: aapki diet ya allergy ke saath nahi chalega."
+    return f"I took {names} out of your cart{why}"
 
 
 def _tighten(arguments: dict, caps: dict[str, int]) -> dict:
@@ -624,19 +664,22 @@ async def _cancel(mcp: Client, pending: dict, history: list[dict], emit: Emit) -
 
 
 async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dict,
-                 caps: dict, new_cart: bool, token: str, note: str = "") -> dict | None:
+                 caps: dict, new_cart: bool, token: str, note: str = "", browsing: bool = False) -> dict | None:
     """The agent loop. Returns what is now waiting for the user's yes, if anything."""
+    # A question about what there is must not change the cart or start an order.
+    withheld = {"place_order", "add_to_cart", "preview_order", "cancel_order"} if browsing else {"place_order"}
     # Some model APIs reject "additionalProperties" in a tool schema. The server enforces it either way.
     tools = [{"type": "function", "function": {
                  "name": t.name, "description": t.description,
                  "parameters": {k: v for k, v in t.input_schema.items() if k != "additionalProperties"}}}
-             for t in (await mcp.list_tools()).tools if t.name != "place_order"]
+             for t in (await mcp.list_tools()).tools if t.name not in withheld]
     allowed = {t["function"]["name"] for t in tools}
     pending, preview, asked = None, None, False
     cancelling = None  # the order the model wants to cancel
+    sent_back = False  # it is asked at most once to search before saying "not available"
     used: set[str] = set()  # tools that worked this turn
     said = history[_last_user(history)]["content"]
-    prompt = SYSTEM_PROMPT + note
+    prompt = SYSTEM_PROMPT + note + (BROWSING if browsing else "")
     prompt += f"\n- Twiggy's menus have these dishes and no others: {', '.join(await asyncio.to_thread(dish_names))}."
     if not HINDI.search(said):
         prompt += "\n- The latest message is in English: reply in English."
@@ -651,6 +694,12 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
         usage["completion_tokens"] += reply.completion_tokens
         history.append(reply.as_message())
         if not reply.tool_calls:
+            if not (sent_back or used & {"search_restaurants", "get_menu", "track_order"}) \
+                    and SAYS_UNAVAILABLE.search(reply.content or ""):
+                sent_back, prompt = True, prompt + SEARCH_FIRST
+                history.pop()
+                await emit({"type": "retract"})
+                continue
             await _finish(history, reply.content or "", used, emit, token)
             if pending is None and "?" in (reply.content or "") and ASKS_TO_SWITCH.search(reply.content):
                 return {"new_cart": True}  # so that the yes to this question is enough to replace the cart
@@ -760,6 +809,9 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
     history, pending = await asyncio.to_thread(_load, user_id)
     history.append({"role": "user", "content": message})
     caps = await asyncio.to_thread(_remember, user_id, message)
+    removed = await asyncio.to_thread(_drop_ruled_out, user_id, token, message)
+    if removed:
+        await emit({"type": "notice", "text": removed})
     waiting = pending or {}
     confirming = "confirmation_id" in waiting or "cancel_order_id" in waiting  # a yes can only answer these
     answer = consent.read(message, cancelling="cancel_order_id" in waiting) if waiting else None
@@ -813,9 +865,13 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                         pending = {"suggested": picks}
                     else:
                         note = _context(waiting)
+                        if removed:
+                            note += ("\n\nThe app has just told the user this, because of what they said: "
+                                     f"{removed} Do not add it back.")
                         if ASKS_FOR_USUAL.search(message):
                             note += await asyncio.to_thread(_usual_note, token, message)
-                        pending = await _think(mcp, model, history, emit, usage, caps, new_cart, token, note)
+                        pending = await _think(mcp, model, history, emit, usage, caps, new_cart, token, note,
+                                               is_browsing(message))
 
     await asyncio.to_thread(_save, user_id, _trim(history), pending)
     return usage | {"checks": await asyncio.to_thread(_checks, token)}

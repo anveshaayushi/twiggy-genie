@@ -289,6 +289,7 @@ function Turn({ turn, index, turns, busy }) {
         <span className="avatar"><Icon name="spark" size={18} /></span>
         <div className="blocks">
           {!turn.done && <Steps steps={turn.steps} />}
+          {turn.notice && <Notice kind="warn">{turn.notice}</Notice>}
           {/* The full reply names the picks, for the voice and other clients. On screen the cards do that. */}
           {turn.text.trim() && <p className="say">{rich(turn.picks?.length ? turn.brief : turn.text)}</p>}
           <Suggestions picks={turn.picks} live={live} />
