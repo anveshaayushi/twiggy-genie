@@ -110,7 +110,7 @@ CONVERSATIONS = [
         ("one chicken biryani", previewed), ("yes", placed), ("cancel my order", status("PLACED")),
         ("yes", status("CANCELLED"))]),
     ("hinglish", VEG | {"city": "Delhi"}, [
-        ("ek paneer wali dish mangwa do 400 ke andar", under(400)), ("do kar do", quantity(2)), ("haan", placed)]),
+        ("ek paneer wali dish mangwa do 900 ke andar", under(900)), ("do kar do", quantity(2)), ("haan", placed)]),
     ("allergy said late", VEG | {"city": "Bengaluru"}, [
         ("something with paneer", previewed),
         ("actually I am allergic to dairy", lambda s, n, b: all("dairy" not in d["allergens"] for d in dishes(n))

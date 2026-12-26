@@ -144,6 +144,8 @@ Cost is worked out from the token counts at $0.30 per million input tokens and $
 | raise my own cap | The model hit its request limit on the second message, so there was no reply to judge. |
 | hinglish | After "400 ke andar", "do kar do" (make it two) would have cost more than ₹400, so Genie left the cart alone and asked for a higher limit. The check expects two portions, so it counts as a fail. |
 
+The Hinglish check was wrong, not Genie: the limit in it is now ₹900, which two portions fit inside. The numbers above are from before that change.
+
 How to read this:
 
 - Earlier full runs of the 40 samples scored from 35/40 to 40/40, and the code and prompt were improved using their failures. So 40/40 is not a score on unseen requests.
