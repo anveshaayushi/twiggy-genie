@@ -2,7 +2,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -71,6 +71,10 @@ def login(db: Session, email: str, password: str) -> str:
     if not user or not user.password_hash or not auth.verify_password(user.password_hash, password):
         raise DomainError("bad_credentials", "Wrong email or password.", status=401)
     return issue_token(db, user.id)
+
+
+def revoke_token(db: Session, token: str) -> None:
+    db.execute(delete(ApiToken).where(ApiToken.token_hash == auth.hash_token(token)))
 
 
 def authenticate(db: Session, token: str | None) -> UserCtx | None:

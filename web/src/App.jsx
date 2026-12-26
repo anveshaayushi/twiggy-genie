@@ -28,11 +28,13 @@ export default function App() {
   const [expired, setExpired] = useState(false);
   const signIn = (value) => { store(value); setExpired(false); go(""); setToken(value); };
   const signOut = useCallback((ended = false) => {
+    // Also end the token on the server. If the session had already ended there is nothing to end.
+    if (!ended && token) api("/api/auth/logout", { token, method: "POST" }).catch(() => {});
     store(null);
     try { sessionStorage.clear(); } catch { /* private window */ }
     setExpired(ended);
     setToken(null);
-  }, []);
+  }, [token]);
   if (!token) return <Welcome api={api} onToken={signIn} expired={expired} />;
   return <Shell key={token} token={token} signOut={signOut} />;
 }

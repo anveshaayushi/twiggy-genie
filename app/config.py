@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     high_value_limit: int = 2000
     token_ttl_days: int = 60
     eval_tokens_per_minute: int = 120
+    login_tries_per_10_min: int = 10  # wrong passwords for one email
 
     # Genie's model: any OpenAI-compatible endpoint
     llm_api_key: str = ""

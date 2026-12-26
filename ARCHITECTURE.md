@@ -61,6 +61,7 @@ Each request opens its database session inside the function that uses it, and re
 
 - One process: the chat lock, the chat limits and the eval-token rate limit are in memory, so a restart resets the counts.
 - Tables are created on start; there are no migrations.
+- Password guessing is limited per email: ten tries in ten minutes. Anyone who knows an address can therefore lock it out for that long, and like the chat limits the count is in memory.
 - ETA uses straight-line distance, so it is optimistic compared with real roads. Road distance is built in but off (`ROAD_DISTANCE`); the README, under Delivery time, says why.
 - A price limit worded unusually ("keep it cheap, three hundred tops") depends on the model passing it on. The message reader skips anything ambiguous, because a wrong limit would block a good order.
 - Allergy wording typed in chat is matched by patterns, which cannot cover every sentence. When one is missed but names the allergen, the confirmation warns before the yes; a wording that names no allergen ("paneer upsets me" is read, "white stuff upsets me" is not) depends on the model. A dish ingredient the data does not label and the dish name does not mention cannot be detected.

@@ -1,6 +1,7 @@
 """The Commerce API: REST over the same services the MCP tools use."""
 
 import asyncio
+import threading
 import time
 from collections import deque
 from typing import Annotated
@@ -82,6 +83,30 @@ class Place(Strict):
 _recent_eval_tokens: deque[float] = deque()
 
 
+LOGIN_WINDOW = 600  # seconds
+_login_tries: dict[str, deque[float]] = {}
+_login_lock = threading.Lock()
+
+
+def _count_login_try(email: str) -> None:
+    """Refuse an email that has had too many wrong passwords lately.
+
+    A try is counted before the password is checked, so parallel guesses cannot slip past the limit. A right
+    password clears the count. It lives in memory, like the other limits: run one instance.
+    """
+    now = time.monotonic()
+    with _login_lock:
+        if len(_login_tries) > 10_000:  # a flood of made-up emails must not grow this forever
+            for old in [key for key, tries in _login_tries.items() if now - tries[-1] > LOGIN_WINDOW]:
+                del _login_tries[old]
+        tries = _login_tries.setdefault(email, deque())
+        while tries and now - tries[0] > LOGIN_WINDOW:
+            tries.popleft()
+        if len(tries) >= get_settings().login_tries_per_10_min:
+            raise DomainError("too_many_attempts", "Too many wrong passwords. Try again in 10 minutes.", status=429)
+        tries.append(now)
+
+
 @router.post("/api/eval/token", response_model=TokenOut)
 def eval_token(profile: ProfileIn):
     """Contract used by the graders: a fresh user with this profile, and its MCP bearer token."""
@@ -104,8 +129,19 @@ def signup(body: Signup):
 
 @router.post("/api/auth/login", response_model=TokenOut)
 def login(body: Login):
+    email = body.email.lower()
+    _count_login_try(email)
     with session_scope() as db:
-        return TokenOut(token=users.login(db, body.email.lower(), body.password))
+        token = users.login(db, email, body.password)
+    _login_tries.pop(email, None)
+    return TokenOut(token=token)
+
+
+@router.post("/api/auth/logout", status_code=204)
+def logout(user: Me, creds: Annotated[HTTPAuthorizationCredentials, Depends(_bearer)]):
+    """The token stops working everywhere, not only in this browser."""
+    with session_scope() as db:
+        users.revoke_token(db, creds.credentials)
 
 
 @router.get("/api/profile", response_model=ProfileOut)
