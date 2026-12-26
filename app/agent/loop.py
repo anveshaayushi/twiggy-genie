@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable
 import httpx2
 from mcp.client import Client
 from mcp.client.streamable_http import streamable_http_client
+from sqlalchemy import select
 
 from app import rules
 from app.agent import consent, limits
@@ -20,7 +21,7 @@ from app.agent.browse import is_browsing
 from app.agent.named import dish_names, named_dishes, other_place, unknown_place
 from app.agent.vague import is_vague
 from app.db import session_scope
-from app.models import Cart, ChatState, Dish
+from app.models import Cart, ChatState, Dish, Restaurant
 from app.services import cart as cart_service
 from app.services import catalog, users, weather
 from app.services.recommend import recommend
@@ -266,6 +267,25 @@ def _missing(token: str, message: str) -> tuple[list[str], list[str]]:
     return wanted, nowhere
 
 
+def _why_not(token: str, dish: str) -> tuple[str, list[str]]:
+    """When an allergy or the diet is all that rules a dish out: a sentence saying so, and the words that show it
+    was said. ("", []) when the reason is something else, such as closing hours."""
+    with session_scope() as db:
+        user = users.authenticate(db, token)
+        diet, allergens = cart_service.effective_limits(user, db.get(Cart, user.id))
+        local = db.scalars(select(Dish).join(Restaurant, Dish.restaurant_id == Restaurant.id)
+                           .where(Restaurant.city == user.city))
+        reasons = {rules.violation(d, diet, allergens) for d in local
+                   if all(word in d.name.lower() for word in dish.split())}
+    if not reasons or None in reasons:
+        return "", []
+    refused = f"I can't order {dish.title()} for you:"
+    if hits := sorted({a for r in reasons if r.startswith("contains ") for a in r[9:].split(", ")}):
+        hits = [a.replace("_", " ") for a in hits]
+        return f"{refused} it contains {' and '.join(hits)}, which is on your allergy list.", hits
+    return f"{refused} it doesn't fit your {diet} diet.", ["diet", "vegetarian", "jain"]
+
+
 def _ask_first(token: str, message: str) -> tuple[str, str, list[str]]:
     """When what the message names cannot be had, nothing goes in the cart for it: the user picks the substitute.
 
@@ -291,9 +311,14 @@ def _ask_first(token: str, message: str) -> tuple[str, str, list[str]]:
         with session_scope() as db:  # say which limits rule it out, so the model can tell the user
             limits_on = catalog.search_restaurants(db, users.authenticate(db, token), limit=1, remember_diet=False)
         avoided = ", ".join(limits_on.allergens_excluded) or "none"
+        said, proof = f"There is no {names} I can deliver to you.", nowhere
+        reasons = [_why_not(token, dish) for dish in nowhere]
+        if all(sentence for sentence, _ in reasons):
+            said = " ".join(sentence for sentence, _ in reasons)
+            proof = [word for _, words in reasons for word in words]
         return (f"Not added: the user asked for {names}, which no restaurant can deliver to them (diet: "
                 f"{limits_on.diet_applied}; allergies: {avoided}). Do not substitute. Say so, name one alternative and "
-                "ask if they want it.", f"There is no {names} I can deliver to you.", nowhere)
+                "ask if they want it.", said, proof)
     return "", "", []
 
 
@@ -306,8 +331,11 @@ def _swap_note(token: str, message: str, preview: dict) -> str:
         notes.append(f"Note: this order is from {preview['cart']['restaurant_name']}, not {place.title()}.")
     for dish in wanted:
         if dish not in ordered:
-            notes.append(f"There is no {dish.title()} I can deliver to you, so this order has something else."
-                         if dish in nowhere else f"Note: this order has no {dish.title()}.")
+            if dish not in nowhere:
+                notes.append(f"Note: this order has no {dish.title()}.")
+                continue
+            why = _why_not(token, dish)[0] or f"There is no {dish.title()} I can deliver to you."
+            notes.append(f"{why} So this order has something else.")
     return " ".join(notes)
 
 
@@ -337,6 +365,8 @@ def _dead_end(token: str, message: str) -> str:
         return f"{WHOLE_ONLY} How many portions would you like?"
     nowhere = _missing(token, message)[1]
     if nowhere:
+        if why := " ".join(filter(None, (_why_not(token, dish)[0] for dish in nowhere))):
+            return f"{why} Would you like something else?"
         names = " or ".join(d.title() for d in nowhere)
         return f"I couldn't find any {names} that I can deliver to you. Would you like something else?"
     return "I couldn't put an order together from that. Which dish or cuisine would you like, and up to what price?"
@@ -663,6 +693,14 @@ async def _cancel(mcp: Client, pending: dict, history: list[dict], emit: Emit) -
                else f"I couldn't cancel it. {data.get('message', '')}", emit)
 
 
+def _count(usage: dict, reply) -> None:
+    usage["model_calls"] += 1
+    usage["prompt_tokens"] += reply.prompt_tokens
+    usage["completion_tokens"] += reply.completion_tokens
+    if reply.fallback:
+        usage["fallback_calls"] = usage.get("fallback_calls", 0) + 1
+
+
 async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dict,
                  caps: dict, new_cart: bool, token: str, note: str = "", browsing: bool = False) -> dict | None:
     """The agent loop. Returns what is now waiting for the user's yes, if anything."""
@@ -689,9 +727,7 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
 
     for _ in range(MAX_STEPS):
         reply = await model.complete([{"role": "system", "content": prompt}, *_for_model(history)], tools, on_text)
-        usage["model_calls"] += 1
-        usage["prompt_tokens"] += reply.prompt_tokens
-        usage["completion_tokens"] += reply.completion_tokens
+        _count(usage, reply)
         history.append(reply.as_message())
         if not reply.tool_calls:
             if not (sent_back or used & {"search_restaurants", "get_menu", "track_order"}) \
@@ -775,9 +811,7 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
     # Out of steps. One last call without tools, so the user hears what was found instead of a dead end.
     reply = await model.complete([{"role": "system", "content": prompt + OUT_OF_STEPS}, *_for_model(history)], [],
                                  on_text)
-    usage["model_calls"] += 1
-    usage["prompt_tokens"] += reply.prompt_tokens
-    usage["completion_tokens"] += reply.completion_tokens
+    _count(usage, reply)
     if _says_something(reply.content or ""):
         history.append({"role": "assistant", "content": reply.content})
         await _finish(history, reply.content, used, emit, token)
