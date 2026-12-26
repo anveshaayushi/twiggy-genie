@@ -111,7 +111,7 @@ dialog { max-width: 440px; width: calc(100% - 32px); padding: 24px; border: 0; b
 .usual { position: fixed; right: 24px; bottom: 24px; z-index: 35; display: grid; gap: 6px; width: min(340px, calc(100% - 32px)); padding: 18px 20px; text-align: left; border: 2px solid var(--navy); border-radius: 24px; background: var(--card); box-shadow: 0 8px 28px rgb(27 28 26 / .18); } .usual h3 { padding-right: 24px; } .usual .shut { position: absolute; top: 10px; right: 10px; display: inline-flex; padding: 6px; border: 0; border-radius: 50%; background: none; color: var(--soft); cursor: pointer; }
 .toast { position: fixed; left: 50%; bottom: 96px; z-index: 40; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 12px 20px; border-radius: 20px; background: #2f312e; color: #f2f1ed; font-weight: 600; box-shadow: 0 6px 20px rgb(0 0 0 / .2); } .toast.error { background: var(--red-ink); }
 
-@media (max-width: 1100px) { .where span { display: none; } .split { grid-template-columns: minmax(0, 1fr); } .rail { display: none; } .cartbar { display: flex; } .talk { min-height: calc(100dvh - 200px); } .composer { bottom: 84px; } .page:has(+ .bottom) .composer { bottom: 16px; } }
+@media (max-width: 1100px) { .topbar > div { gap: 12px; padding: 0 16px; } .topbar nav a { padding: 10px 9px; } .where span { display: none; } .split { grid-template-columns: minmax(0, 1fr); } .rail { display: none; } .cartbar { display: flex; } .talk { min-height: calc(100dvh - 200px); } .composer { bottom: 84px; } .page:has(+ .bottom) .composer { bottom: 16px; } }
 @media (max-width: 860px) { .cols, .cols.wide { grid-template-columns: minmax(0, 1fr); } .diets { grid-template-columns: 1fr 1fr; } .three { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
@@ -124,6 +124,7 @@ dialog { max-width: 440px; width: calc(100% - 32px); padding: 24px; border: 0; b
   .grid2, .two { grid-template-columns: minmax(0, 1fr); } .card, .welcome .card { padding: 18px; } .pickcard { grid-template-columns: 1fr; } .pickcard .art { height: 140px; min-height: 0; } .pickcard > div, .preview, .second { padding: 16px; } .why ul { grid-template-columns: 1fr; }
   .usual { right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); } .genie { flex-direction: column; gap: 8px; } .genie > .avatar { width: 28px; height: 28px; } .you p { max-width: 88%; } .stages { grid-template-columns: 1fr; gap: 10px; } .stages li { grid-template-columns: 28px 1fr; align-items: center; } .actions .btn { flex: 1 1 100%; } .toast { bottom: 150px; }
 }
+@media (max-width: 420px) { .topbar > div { padding: 0 12px; gap: 8px; } .where { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 
 /* the order card in the chat, with its live stages */
