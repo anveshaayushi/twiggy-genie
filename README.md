@@ -2,8 +2,8 @@
 
 Food ordering for AI assistants: a commerce API, a remote MCP server, and Genie, a web agent that uses the same MCP tools.
 
-- **Live app:** _add your URL_
-- **MCP endpoint:** `_your URL_/mcp` (Streamable HTTP, bearer token per user)
+- **Live app:** https://twiggy-genie-p72j.onrender.com (free hosting: the first visit after a quiet spell takes about a minute)
+- **MCP endpoint:** `https://twiggy-genie-p72j.onrender.com/mcp` (Streamable HTTP, bearer token per user)
 - **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Sweet and tangy
