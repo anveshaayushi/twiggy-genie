@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
+import Credits from "./Credits.jsx";
 import Genie from "./Genie.jsx";
 import { GroupHome, GroupRoom, GuestGroup } from "./Group.jsx";
-import { DIETS, friendly, itemCount, rupees, words } from "./lib.js";
+import { friendly, itemCount, rupees, words } from "./lib.js";
 import { CartPage, ConnectPage, MenuPage, OrdersPage, PreferencesPage, Welcome } from "./pages.jsx";
 import { Store } from "./store.js";
 import { Dialog, Icon } from "./ui.jsx";
 import { useChat } from "./useChat.js";
 
 const KEY = "genie-token";
+const SHORT_DIETS = { veg: "Veg", jain: "Jain", eggetarian: "Egg", nonveg: "Non-veg" }; // the header has little room
 const stored = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 const store = (value) => { try { value ? localStorage.setItem(KEY, value) : localStorage.removeItem(KEY); } catch { /* private window */ } };
 
@@ -37,6 +39,7 @@ export default function App() {
     setExpired(ended);
     setToken(null);
   }, [token]);
+  if (!token && page === "credits") return <Credits />;
   // A friend with a group link needs no account.
   if (!token && page === "group" && id) return <GuestGroup key={id} code={id} expired={expired} />;
   if (!token) return <Welcome api={api} onToken={signIn} expired={expired} />;
@@ -160,17 +163,18 @@ function Shell({ token, signOut }) {
   return (
     <Store.Provider value={value}>
       <header className="topbar"><div>
-        <a className="brand" href="#/"><span className="avatar"><Icon name="spark" /></span>Twiggy Genie</a>
+        <a className="brand" href="#/"><span className="avatar"><Icon name="spark" /></span><span><span className="first">Twiggy </span>Genie</span></a>
         <nav aria-label="Main">{nav(false)}</nav>
         <span className="right">
           {profile && <a className="pill where" href="#/preferences" aria-label="Your preferences"><Icon name="pin" size={16} />{profile.city}
-            <span> • {[DIETS[profile.diet], ...profile.allergens.map((a) => `No ${words(a)}`)].slice(0, 3).join(" • ")}{profile.allergens.length > 2 && ` +${profile.allergens.length - 2}`}</span></a>}
+            <span className="diet">• {SHORT_DIETS[profile.diet]}</span>
+            {profile.allergens.length > 0 && <span className="more">• {profile.allergens.slice(0, 2).map((a) => `No ${words(a)}`).join(" • ")}{profile.allergens.length > 2 && ` +${profile.allergens.length - 2}`}</span>}</a>}
           <a className="pill" href="#/cart" aria-label={`Cart, ${items} ${items === 1 ? "item" : "items"}`}><Icon name="bag" size={18} /><b className="count">{items}</b></a>
         </span>
       </div></header>
       {page === "cart" ? <CartPage review={id === "review"} /> : page === "orders" ? <OrdersPage id={id} /> : page === "menu" && id ? <MenuPage id={id} />
         : page === "group" ? (id ? <GroupRoom key={id} code={id} token={token} onPlaced={updateOrder} /> : <GroupHome />)
-        : page === "preferences" ? <PreferencesPage /> : page === "connect" ? <ConnectPage /> : <Genie />}
+        : page === "preferences" ? <PreferencesPage /> : page === "connect" ? <ConnectPage /> : page === "credits" ? <Credits /> : <Genie />}
       {here === "" && page !== "cart" && items > 0 && (
         <div className={page === "menu" || !chat.turns.length ? "cartbar wide" : "cartbar"}><div><b>{items} {items === 1 ? "item" : "items"} • {rupees(cart.total)}</b><span className="fine">Nothing is ordered yet</span></div>
           <a className="btn orange" href="#/cart">View cart</a></div>

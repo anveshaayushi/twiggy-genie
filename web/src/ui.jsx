@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Art, cuisineOf } from "./food.jsx";
+import { CuisinePicture, cuisineOf } from "./food.jsx";
 import { VEG_TYPES, capital, tracked, words } from "./lib.js";
 
 const PATHS = {
@@ -42,8 +42,7 @@ export const vegLabel = (type) => VEG_TYPES[type] ?? type;
 
 /** A tile for a cuisine. The data has no dish photos, so nothing here claims to be the actual dish. */
 export function CuisineArt({ cuisine, className = "" }) {
-  const { art, tint } = cuisineOf(cuisine);
-  return <span className={`art ${className}`} style={{ "--tint": tint }}><Art name={art[0]} /></span>;
+  return <span className={`art ${className}`} style={{ "--tint": cuisineOf(cuisine).tint }}><CuisinePicture cuisine={cuisine} /></span>;
 }
 
 /** What the menu data says about allergens. It never says "safe" or "free from": the data cannot prove that. */

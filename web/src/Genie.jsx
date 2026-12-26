@@ -6,8 +6,8 @@ import { useMenu, useStore } from "./store.js";
 import { canListen, listen, quiet } from "./voice.js";
 import { Browse } from "./Browse.jsx";
 import { ForNow } from "./Now.jsx";
-import { Art, Feast, cuisineOf, dishArt } from "./food.jsx";
-import { AllergenRow, CuisineArt, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
+import { Art, DishPicture, Feast, cuisineOf } from "./food.jsx";
+import { AllergenRow, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
 const FAILED_ON_PURPOSE = "extra_confirmation_required";
 
@@ -124,7 +124,7 @@ export function Why({ items }) {
 export function DishCard({ dish: d, restaurantId, restaurantName, cuisine, why, note, action }) {
   return (
     <article className="match">
-      <span className="thumb" style={{ "--tint": cuisineOf(cuisine).tint }}><Art name={dishArt(d.name)} /></span>
+      <span className="thumb" style={{ "--tint": cuisineOf(cuisine).tint }}><DishPicture name={d.name} /></span>
       <div>
         <span className="dish"><VegMark type={d.veg_type} />{d.name}</span>
         <p className="fine"><a href={`#/menu/${restaurantId}`}>{restaurantName}</a></p>
@@ -171,7 +171,7 @@ function Pick({ dish, restaurant, cart, search }) {
   ].filter(Boolean);
   return (
     <article className="pickcard">
-      <CuisineArt cuisine={cuisine} />
+      <span className="art" style={{ "--tint": cuisineOf(cuisine).tint }}><DishPicture name={dish.name} /></span>
       <div>
         <div className="between">
           <div>

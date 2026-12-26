@@ -163,7 +163,7 @@ dialog { max-width: 440px; width: calc(100% - 32px); padding: 24px; border: 0; b
 .cartbar.wide { display: flex; inset: auto 0 20px; width: min(720px, 100% - 32px); margin-inline: auto; padding: 10px 10px 10px 24px; border: 0; border-radius: 99px; background: var(--navy); color: #fff; box-shadow: 0 14px 34px rgb(0 20 80 / .35); } .cartbar.wide .fine { color: #c9d3ff; }
 .cartbar.wide ~ .toast { bottom: 100px; } main:has(~ .cartbar.wide) { padding-bottom: 112px; }
 
-@media (max-width: 1100px) { .topbar > div { gap: 12px; padding: 0 16px; } .topbar nav a { padding: 10px 9px; } .where span { display: none; } .split { grid-template-columns: minmax(0, 1fr); } .rail { display: none; } .cartbar { display: flex; } .talk { min-height: calc(100dvh - 200px); } .composer { bottom: 84px; } .page:has(+ .bottom) .composer { bottom: 16px; } }
+@media (max-width: 1100px) { .topbar > div { gap: 12px; padding: 0 16px; } .topbar nav a { padding: 10px 9px; } .where .diet, .where .more { display: none; } .split { grid-template-columns: minmax(0, 1fr); } .rail { display: none; } .cartbar { display: flex; } .talk { min-height: calc(100dvh - 200px); } .composer { bottom: 84px; } .page:has(+ .bottom) .composer { bottom: 16px; } }
 @media (max-width: 860px) { .cols, .cols.wide { grid-template-columns: minmax(0, 1fr); } .diets { grid-template-columns: 1fr 1fr; } .three { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
@@ -176,7 +176,8 @@ dialog { max-width: 440px; width: calc(100% - 32px); padding: 24px; border: 0; b
   .grid2, .two { grid-template-columns: minmax(0, 1fr); } .card, .start { padding: 24px 16px; } .pickcard { grid-template-columns: 1fr; } .pickcard .art { height: 140px; min-height: 0; } .pickcard > div, .preview, .second { padding: 16px; } .why ul { grid-template-columns: 1fr; }
   .usual { right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); } .genie { flex-direction: column; gap: 8px; } .genie > .avatar { width: 28px; height: 28px; } .you p { max-width: 88%; } .stages { grid-template-columns: 1fr; gap: 10px; } .stages li { grid-template-columns: 28px 1fr; align-items: center; } .actions .btn { flex: 1 1 100%; } .toast { bottom: 150px; }
 }
-@media (max-width: 420px) { .topbar > div { padding: 0 12px; gap: 8px; } .where { display: none; } }
+@media (max-width: 760px) { .where .diet { display: inline; } }
+@media (max-width: 420px) { .topbar > div { padding: 0 12px; gap: 8px; } .topbar .brand .first { display: none; } .pill.where { gap: 4px; padding: 6px 9px; font-size: 12px; min-width: 0; overflow: hidden; } }
 .welcome > * { min-width: 0; } .start .form { min-width: 0; } .start fieldset { min-width: 0; }
 @media (max-width: 1180px) { .welcome { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .intro { padding: 32px; } .start .diets { grid-template-columns: 1fr 1fr; } .start .three { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); min-height: 0; } .hero .feast { display: none; } .welcome { grid-template-columns: minmax(0, 1fr); } .intro { position: static; height: auto; padding: 24px 20px 28px; } .intro .feast { display: none; } .together img { width: 84px; } }
@@ -204,3 +205,22 @@ dialog { max-width: 440px; width: calc(100% - 32px); padding: 24px; border: 0; b
 /* The top bar has the least room on small tablets and the narrowest phones */
 @media (min-width: 761px) and (max-width: 860px) { .topbar > div { gap: 8px; } .topbar nav a { padding: 10px 7px; } }
 @media (max-width: 340px) { .topbar .brand { font-size: 15px; gap: 6px; } .topbar .pill { padding: 6px 8px; font-size: 12px; } }
+
+/* Real photos fill their tile */
+.plate, .thumb, .art { overflow: hidden; }
+.plate img.photo, .thumb img.photo, .art img.photo { width: 100%; height: 100%; max-height: none; object-fit: cover; }
+.thumb img.photo { transform: none; }
+.dishcard:hover .thumb img.photo { transform: scale(1.08); }
+.feast .f.round { aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 4px solid #fff; box-shadow: 0 18px 30px rgb(0 8 40 / .35); filter: none; }
+
+/* One dish, several options */
+.options { list-style: none; margin: 0; padding: 0; display: grid; }
+.options li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #dcdce4; }
+.options li > div { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; }
+.options li .fine { grid-column: 1 / -1; }
+.options .btn { flex: none; margin-top: 0; min-width: 84px; }
+
+/* Cart and orders: something useful under the cards instead of empty space */
+.addmore { display: grid; gap: 14px; margin-top: 8px; } .addmore h2 { font-size: 22px; line-height: 28px; }
+
+.credits { list-style: none; margin: 0; padding: 8px 20px; display: grid; } .credits li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid #dcdce4; font-size: 13px; overflow-wrap: anywhere; } .credits li:last-child { border-bottom: 0; }

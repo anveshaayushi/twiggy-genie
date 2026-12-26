@@ -3,7 +3,8 @@ import { events } from "./api.js";
 import { hostName } from "./Group.jsx";
 import { CartCard, PreviewCard, SecondYes } from "./Order.jsx";
 import { ALLERGENS, CITIES, DIETS, STAGES, STATUS, clock, friendly, itemCount, rupees, shortId, tracked, without, words } from "./lib.js";
-import { Art, Feast, cuisineOf, dishArt, restaurantArt } from "./food.jsx";
+import { Place } from "./Browse.jsx";
+import { DishPicture, Feast, RestaurantPicture, cuisineOf } from "./food.jsx";
 import { useMenu, useStore } from "./store.js";
 import { NAME_KEY, nameFrom } from "./Now.jsx";
 import { AllergenPicker, AllergenRow, Copy, CuisineArt, Dialog, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
@@ -99,7 +100,47 @@ export function CartPage({ review }) {
           )}
         </div>
       </div>
+      <AddMore />
     </main>
+  );
+}
+
+/** A few more dishes from the cart's restaurant that fit the preferences and what is left of a stated limit. */
+function AddMore() {
+  const { call, cart, profile, changeCart, changing } = useStore();
+  const [menu, setMenu] = useState(null);
+  const id = cart?.items.length ? cart.restaurant_id : null;
+  useEffect(() => {
+    setMenu(null);
+    if (id) call(`/api/restaurants/${id}/menu`).then(setMenu).catch(() => {});
+  }, [id, profile]);
+  if (!id || menu?.restaurant.restaurant_id !== id || !menu.restaurant.orderable) return null;
+  const left = cart.max_total == null ? Infinity : cart.max_total - cart.total;
+  const inCart = new Set(cart.items.map((i) => baseName(i.name)));
+  const best = new Map();
+  for (const d of [...menu.dishes].sort((a, b) => b.rating - a.rating || a.price - b.price)) {
+    if (d.allowed && d.price <= left && !inCart.has(baseName(d.name)) && !best.has(baseName(d.name))) best.set(baseName(d.name), d);
+  }
+  const picks = [...best.values()].slice(0, 3);
+  if (!picks.length) return null;
+  return (
+    <section className="addmore">
+      <h2>Add more from {menu.restaurant.name}</h2>
+      <div className="dishes">
+        {picks.map((d) => (
+          <article key={d.dish_id} className="card dishcard">
+            <div className="dishtop">
+              <div><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money big">{rupees(d.price)}</span>
+                <p className="meta">spice {d.spice_level} of 5 · rated {d.rating}</p></div>
+              <span className="thumb" style={{ "--tint": cuisineOf(menu.restaurant.cuisine).tint }}><DishPicture name={d.name} /></span>
+            </div>
+            <AllergenRow dish={d} excluded={cart.allergens_excluded} />
+            <button className="btn add" disabled={changing} onClick={() => changeCart({ dish_id: d.dish_id })}>Add to cart</button>
+          </article>
+        ))}
+      </div>
+      <Disclaimer />
+    </section>
   );
 }
 
@@ -214,11 +255,12 @@ function Tracker({ order }) {
 }
 
 export function OrdersPage({ id }) {
-  const { orders, refreshOrders } = useStore();
+  const { orders, refreshOrders, places } = useStore();
   useEffect(() => { refreshOrders(); }, []);
   if (!orders) return <main className="page"><h1>Orders</h1><p className="meta">Loading your orders…</p></main>;
   const shown = orders.find((o) => o.order_id === id) ?? orders.find((o) => !over(o)) ?? orders[0];
   const others = orders.filter((o) => o !== shown);
+  const more = (places ?? []).filter((r) => r.orderable && r.restaurant_id !== shown?.restaurant_id).slice(0, 4);
   return (
     <main className="page">
       <h1>Orders</h1>
@@ -239,11 +281,29 @@ export function OrdersPage({ id }) {
           ))}
         </section>
       )}
+      {more.length > 0 && (
+        <section className="addmore"><h2>{shown ? "Order something else" : "Popular near you"}</h2>
+          <div className="places">{more.map((r) => <Place key={r.restaurant_id} r={r} />)}</div>
+        </section>
+      )}
     </main>
   );
 }
 
 // ---------------------------------------------------------------- Restaurant menu
+
+// Menus list one dish several times, as sizes or at different prices. They are shown as one card with options.
+const baseName = (name) => name.replace(/\s*\([^)]*\)\s*$/, "");
+const sizeOf = (name) => /\(([^)]*)\)\s*$/.exec(name)?.[1] ?? "Standard";
+function grouped(dishes) {
+  const groups = new Map();
+  for (const d of dishes) {
+    // Only options that are the same food, with the same allergens, share a card.
+    const key = [baseName(d.name), d.veg_type, [...d.allergens].sort()].join("|");
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  }
+  return [...groups.values()].map((options) => [...options].sort((a, b) => a.price - b.price));
+}
 
 export function MenuPage({ id }) {
   const { call, cart, changeCart, changing, profile, go } = useStore();
@@ -283,26 +343,37 @@ export function MenuPage({ id }) {
               {r.orderable && <button className="btn small" onClick={withFriends}>Order with friends</button>}
             </span>
           </div>
-          <Art name={restaurantArt(r)} />
+          <RestaurantPicture restaurant={r} />
         </div>
       </section>
       <div className="wrap band">
         {!r.orderable && <Notice kind="warn" title={r.unavailable_reason} />}
         <h2>Fits your preferences ({fits.length})</h2>
         <Disclaimer />
+        <p className="fine">Pictures show the kind of dish, not this kitchen’s plate. <a href="#/credits">Photo credits</a></p>
         {!fits.length && <p className="meta">No dish here fits your diet and allergen settings.</p>}
         <div className="dishes">
-          {fits.map((d) => {
-            const inCart = cart?.items.find((i) => i.dish_id === d.dish_id)?.quantity;
+          {grouped(fits).map((options) => {
+            const [d] = options;
+            const one = options.length === 1;
+            const inCart = (dish) => cart?.items.find((i) => i.dish_id === dish.dish_id)?.quantity;
+            const facts = (dish) => `spice ${dish.spice_level} of 5 · rated ${dish.rating}${dish.jain_friendly ? " · Jain-friendly" : ""}${dish.eta_minutes != null ? ` · ${dish.eta_minutes} min` : ""}`;
+            const add = (dish) => changeCart({ dish_id: dish.dish_id });
             return (
               <article key={d.dish_id} className="card dishcard">
                 <div className="dishtop">
-                  <div><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money big">{rupees(d.price)}</span>
-                    <p className="meta">{vegLabel(d.veg_type)} · spice {d.spice_level} of 5 · rated {d.rating}{d.jain_friendly && " · Jain-friendly"}{d.eta_minutes != null && ` · ${d.eta_minutes} min`}</p></div>
-                  <span className="thumb" style={{ "--tint": cuisineOf(r.cuisine).tint }}><Art name={dishArt(d.name)} /></span>
+                  <div><h3 className="dish"><VegMark type={d.veg_type} />{one ? d.name : baseName(d.name)}</h3>
+                    {one && <span className="money big">{rupees(d.price)}</span>}
+                    <p className="meta">{vegLabel(d.veg_type)} · {one ? facts(d) : `${options.length} options`}</p></div>
+                  <span className="thumb" style={{ "--tint": cuisineOf(r.cuisine).tint }}><DishPicture name={d.name} /></span>
                 </div>
                 <AllergenRow dish={d} excluded={excluded} />
-                {r.orderable && <button className={inCart ? "btn primary" : "btn add"} disabled={changing} onClick={() => changeCart({ dish_id: d.dish_id })}>{inCart ? `Add another (${inCart} in cart)` : "Add to cart"}</button>}
+                {!one && <ul className="options">{options.map((o) => (
+                  <li key={o.dish_id}>
+                    <div><b className="money">{rupees(o.price)}</b> <span>{sizeOf(o.name)}</span><p className="fine">{facts(o)}</p></div>
+                    {r.orderable && <button className={inCart(o) ? "btn primary small" : "btn add small"} aria-label={`Add ${o.name}, ${rupees(o.price)}`} disabled={changing} onClick={() => add(o)}>{inCart(o) ? `Add (${inCart(o)})` : "Add"}</button>}
+                  </li>))}</ul>}
+                {one && r.orderable && <button className={inCart(d) ? "btn primary" : "btn add"} disabled={changing} onClick={() => add(d)}>{inCart(d) ? `Add another (${inCart(d)} in cart)` : "Add to cart"}</button>}
               </article>
             );
           })}
@@ -310,10 +381,10 @@ export function MenuPage({ id }) {
         {not.length > 0 && <>
           <h2>Excluded by your preferences ({not.length})</h2>
           <div className="dishes">
-            {not.map((d) => (
+            {[...new Map(not.map((d) => [`${baseName(d.name)}|${d.blocked_reason}`, d])).values()].map((d) => (
               <article key={d.dish_id} className="card dishcard off">
-                <div className="between top"><h3 className="dish"><VegMark type={d.veg_type} />{d.name}</h3><span className="money">{rupees(d.price)}</span></div>
-                <p className="reason">{d.name} {words(d.blocked_reason).replace(/ \((egg|nonveg)\)$/, "")}</p>
+                <h3 className="dish"><VegMark type={d.veg_type} />{baseName(d.name)}</h3>
+                <p className="reason">{baseName(d.name)} {words(d.blocked_reason).replace(/ \((egg|nonveg)\)$/, "")}</p>
               </article>
             ))}
           </div></>}
@@ -324,7 +395,7 @@ export function MenuPage({ id }) {
 
 // ---------------------------------------------------------------- Preferences and sign-in
 
-const blank = { diet: "veg", city: "Delhi", budget: "500", address: "", allergens: [], other: "" };
+const blank = { diet: "veg", city: "Bengaluru", budget: "500", address: "", allergens: [], other: "" };
 const toForm = (p) => ({ diet: p.diet, city: p.city, budget: p.budget ?? "", address: p.address, allergens: p.allergens.filter(tracked), other: p.allergens.filter((a) => !tracked(a)).join(", ") });
 function toProfile(f) {
   // "Central <city>" is what the server fills in, so an untouched one must follow the city.
@@ -479,6 +550,7 @@ export function Welcome({ api, onToken, expired }) {
           {error && <Notice kind="error">{error}</Notice>}
           <button className="btn primary full" disabled={busy}>{busy ? "One moment…" : { demo: `Start demo in ${form.city}`, signup: "Create account", login: "Log in" }[mode]}<Icon name="right" size={18} /></button>
         </form>
+        <p className="fine"><a href="#/credits">Photo credits</a></p>
       </div></section>
     </main>
   );

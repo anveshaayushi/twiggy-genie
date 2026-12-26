@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import { ALLERGENS, DIETS, STATUS, amounts, clock, friendly, rupees, tracked } from "./lib.js";
 import { useStore } from "./store.js";
-import { Art, cuisineOf, restaurantArt } from "./food.jsx";
+import { RestaurantPicture, cuisineOf } from "./food.jsx";
 import { AllergenPicker, AllergenRow, Copy, Dialog, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -60,7 +60,7 @@ export function GroupHome() {
       <div className="places">
         {places?.map((r) => (
           <article key={r.restaurant_id} className="place">
-            <span className="plate" style={{ "--tint": cuisineOf(r.cuisine).tint }}><Art name={restaurantArt(r)} /><span className="eta">{r.eta_minutes} min</span></span>
+            <span className="plate" style={{ "--tint": cuisineOf(r.cuisine).tint }}><RestaurantPicture restaurant={r} /><span className="eta">{r.eta_minutes} min</span></span>
             <span className="placename"><b>{r.name}</b><span className="score"><Icon name="star" size={12} />{r.rating}</span></span>
             <span className="meta">{r.cuisine}</span>
             <button className="btn primary" disabled={starting} onClick={() => start(r.restaurant_id)}>Start group order</button>

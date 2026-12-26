@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Art, CUISINES, cuisineOf, restaurantArt } from "./food.jsx";
+import { CUISINES, CuisinePicture, RestaurantPicture, cuisineOf } from "./food.jsx";
 import { useStore } from "./store.js";
 import { Icon } from "./ui.jsx";
 
@@ -13,11 +13,11 @@ const SORTS = {
   time: ["Fastest delivery", (a, b) => (a.eta_minutes ?? 999) - (b.eta_minutes ?? 999)],
 };
 
-function Place({ r }) {
+export function Place({ r }) {
   return (
     <a className={r.orderable ? "place" : "place off"} href={`#/menu/${r.restaurant_id}`}>
       <span className="plate" style={{ "--tint": cuisineOf(r.cuisine).tint }}>
-        <Art name={restaurantArt(r)} />
+        <RestaurantPicture restaurant={r} />
         {r.eta_minutes != null && <span className="eta">{r.eta_minutes} min</span>}
       </span>
       <span className="placename"><b>{r.name}</b><span className="score"><Icon name="star" size={13} />{r.rating}</span></span>
@@ -46,7 +46,7 @@ export function Browse() {
           <div className="rail-x">
             {there.map((c) => (
               <button key={c} className="bite" aria-pressed={cuisine === c} onClick={() => setCuisine(cuisine === c ? "" : c)}>
-                <span style={{ "--tint": CUISINES[c].tint }}><Art name={CUISINES[c].art[0]} /></span>{c}
+                <span style={{ "--tint": CUISINES[c].tint }}><CuisinePicture cuisine={c} /></span>{c}
               </button>
             ))}
           </div>
