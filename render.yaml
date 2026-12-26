@@ -13,3 +13,8 @@ services:
         sync: false
       - key: LLM_MODEL
         value: gemini-3.5-flash-lite
+      # Paid-tier list prices, so the app can show an estimated cost. The free tier itself costs nothing.
+      - key: LLM_INPUT_USD_PER_M
+        value: "0.30"
+      - key: LLM_OUTPUT_USD_PER_M
+        value: "2.50"
