@@ -86,10 +86,16 @@ def authenticate(db: Session, token: str | None) -> UserCtx | None:
         .join(Profile, Profile.user_id == User.id)
         .where(ApiToken.token_hash == auth.hash_token(token), ApiToken.expires_at > rules.utcnow())
     ).first()
-    if not row:
-        return None
-    user, p = row
+    return _context(*row) if row else None
+
+
+def _context(user: User, p: Profile) -> UserCtx:
     return UserCtx(user.id, user.is_eval, p.diet, list(p.allergens), p.city, p.address, p.lat, p.lng, p.budget)
+
+
+def context_of(db: Session, user_id: str) -> UserCtx:
+    """For work done on someone's behalf without their token, such as a friend adding to the host's group order."""
+    return _context(db.get(User, user_id), db.get(Profile, user_id))
 
 
 def update_profile(db: Session, user_id: str, profile: ProfileIn) -> ProfileOut:

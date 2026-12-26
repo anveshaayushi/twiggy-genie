@@ -1,4 +1,8 @@
-"""Preview, place, track and cancel. `place_order` is the only code that creates an order."""
+"""Preview, place, track and cancel.
+
+`record_order` is the only code that creates an order. It is reached through `place_order` and through the group
+checkout (app/services/groups.py), each behind a confirmation id and, when needed, `require_second_yes`.
+"""
 
 import math
 import secrets
@@ -10,7 +14,7 @@ from sqlalchemy.orm import Session
 from app import rules, taste
 from app.config import get_settings
 from app.errors import DomainError
-from app.models import Cart, Confirmation, Order, OrderItem
+from app.models import Cart, Confirmation, Dish, Order, OrderItem
 from app.schemas import LineOut, OrderOut, PreviewOut
 from app.services import cart as cart_service
 from app.services import catalog
@@ -66,6 +70,36 @@ def preview_order(db: Session, user: UserCtx, **constraints) -> PreviewOut:
     )
 
 
+def require_second_yes(db: Session, confirmation: Confirmation, reasons: list[str], override_code: str | None) -> None:
+    """Refuse once and hand out a code. The order goes through only when that code comes back."""
+    # The code exists only after one refusal, so no caller can skip that step, even with parallel requests.
+    if reasons and not _matches(confirmation.override_code, override_code):
+        confirmation.override_code = confirmation.override_code or secrets.token_hex(3)
+        db.commit()  # keep the code even though we are refusing
+        raise DomainError(
+            "extra_confirmation_required",
+            " ".join(reasons) + " Not placed. Ask the user to confirm again. Only after a second yes, call "
+            "place_order with the same confirmation_id and the override_code given here.",
+            reasons=reasons, override_code=confirmation.override_code,
+        )
+
+
+def record_order(db: Session, user: UserCtx, confirmation: Confirmation, restaurant_id: str, total: int, eta: int,
+                 lines: list[tuple[Dish, int]]) -> Order:
+    """Write the order and use up the confirmation. The caller has locked and checked everything."""
+    order = Order(
+        id="ord_" + secrets.token_hex(8), user_id=user.id, restaurant_id=restaurant_id,
+        confirmation_id=confirmation.id, total=total, eta_minutes=eta, address=user.address,
+        placed_at=rules.utcnow(),
+        items=[OrderItem(dish_id=d.id, name=d.name, unit_price=d.price, quantity=q) for d, q in lines],
+    )
+    db.add(order)
+    confirmation.used_at, confirmation.order_id = order.placed_at, order.id
+    db.flush()
+    db.refresh(order, ["restaurant"])
+    return order
+
+
 def place_order(db: Session, user: UserCtx, confirmation_id: str, *, override_code: str | None = None) -> OrderOut:
     cart = cart_service.lock_cart(db, user.id)  # concurrent calls for one user queue up here
     confirmation = db.get(Confirmation, confirmation_id.strip(), populate_existing=True)
@@ -85,32 +119,14 @@ def place_order(db: Session, user: UserCtx, confirmation_id: str, *, override_co
         raise DomainError("cart_changed", "The total changed since the preview. Call preview_order again.")
 
     _, allergens = cart_service.effective_limits(user, cart)
-    reasons = cart_service.second_yes_reasons(user, total, allergens)
-    # The code exists only after one refusal, so no caller can skip that step, even with parallel requests.
-    if reasons and not _matches(confirmation.override_code, override_code):
-        confirmation.override_code = confirmation.override_code or secrets.token_hex(3)
-        db.commit()  # keep the code even though we are refusing
-        raise DomainError(
-            "extra_confirmation_required",
-            " ".join(reasons) + " Not placed. Ask the user to confirm again. Only after a second yes, call "
-            "place_order with the same confirmation_id and the override_code given here.",
-            reasons=reasons, override_code=confirmation.override_code,
-        )
+    require_second_yes(db, confirmation, cart_service.second_yes_reasons(user, total, allergens), override_code)
 
-    order = Order(
-        id="ord_" + secrets.token_hex(8), user_id=user.id, restaurant_id=cart.items[0].dish.restaurant_id,
-        confirmation_id=confirmation.id, total=total, eta_minutes=eta, address=user.address,
-        placed_at=rules.utcnow(),
-        items=[OrderItem(dish_id=i.dish_id, name=i.dish.name, unit_price=i.dish.price, quantity=i.quantity)
-               for i in cart.items],
-    )
-    db.add(order)
-    confirmation.used_at, confirmation.order_id = order.placed_at, order.id
+    order = record_order(db, user, confirmation, cart.items[0].dish.restaurant_id, total, eta,
+                         [(i.dish, i.quantity) for i in cart.items])
     cart.items.clear()
     cart.diet = cart.max_total = cart.max_eta_minutes = cart.max_sweet = None  # per-order limits end here
     cart.version += 1
     db.flush()
-    db.refresh(order, ["restaurant"])
     return order_out(order)
 
 
