@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { events } from "./api.js";
+import { hostName } from "./Group.jsx";
 import { CartCard, PreviewCard, SecondYes } from "./Order.jsx";
 import { ALLERGENS, CITIES, DIETS, STAGES, STATUS, clock, friendly, itemCount, rupees, shortId, tracked, without, words } from "./lib.js";
 import { useMenu, useStore } from "./store.js";
-import { AllergenPicker, AllergenRow, CuisineArt, Dialog, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
+import { AllergenPicker, AllergenRow, Copy, CuisineArt, Dialog, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.jsx";
 
 // ---------------------------------------------------------------- Cart and preview
 
@@ -243,7 +244,7 @@ export function OrdersPage({ id }) {
 // ---------------------------------------------------------------- Restaurant menu
 
 export function MenuPage({ id }) {
-  const { call, cart, changeCart, changing, profile } = useStore();
+  const { call, cart, changeCart, changing, profile, go } = useStore();
   const [menu, setMenu] = useState(null);
   const [error, setError] = useState("");
   // Loaded fresh, not from the lookup cache: what is allowed depends on the current preferences.
@@ -251,6 +252,14 @@ export function MenuPage({ id }) {
     setMenu(null);
     call(`/api/restaurants/${encodeURIComponent(id)}/menu`).then(setMenu).catch((err) => setError(friendly(err.data, err.message)));
   }, [id, profile]);
+  async function withFriends() {
+    try {
+      const group = await call("/api/groups", { method: "POST", body: { restaurant_id: id, name: hostName() } });
+      go(`group/${group.code}`);
+    } catch (err) {
+      setError(friendly(err.data, err.message));
+    }
+  }
   if (error) return <main className="page narrow"><Notice kind="error">{error}</Notice></main>;
   if (!menu) return <main className="page narrow"><p className="meta">Loading the menu…</p></main>;
   const r = menu.restaurant;
@@ -262,7 +271,8 @@ export function MenuPage({ id }) {
       <a className="back" href="#/"><Icon name="left" size={16} />Back to Genie</a>
       <section className="card rest big"><CuisineArt cuisine={r.cuisine} />
         <div><span className="chips"><h1>{r.name}</h1><span className={`tag ${r.orderable ? "green" : "red"}`}>{r.orderable ? "Taking orders" : "Not available"}</span></span>
-          <p className="meta">{r.cuisine} • rated {r.rating} • open {r.open_hours.replace("-", " to ")} • {r.city}</p></div>
+          <p className="meta">{r.cuisine} • rated {r.rating} • open {r.open_hours.replace("-", " to ")} • {r.city}</p>
+          {r.orderable && <button className="btn small" onClick={withFriends}>Order with friends</button>}</div>
       </section>
       {!r.orderable && <Notice kind="warn" title={r.unavailable_reason} />}
       <h2>Fits your preferences ({fits.length})</h2>
@@ -430,20 +440,6 @@ export function Welcome({ api, onToken, expired }) {
 }
 
 // ---------------------------------------------------------------- Connect
-
-function Copy({ value, label }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      window.prompt("Copy this", value);
-    }
-  }
-  return <button className="btn small" onClick={copy}><Icon name={copied ? "check" : "copy"} size={16} />{copied ? "Copied" : label}</button>;
-}
 
 export function ConnectPage() {
   const { token } = useStore();

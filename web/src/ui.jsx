@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import north from "./img/north_indian.webp";
 import south from "./img/south_indian.webp";
 import street from "./img/street_food.webp";
 import { VEG_TYPES, capital, tracked, words } from "./lib.js";
 
 const PATHS = {
+  people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5",
   spark: "M12 3l1.9 5.6L19.5 10.5 13.9 12.4 12 18l-1.9-5.6L4.5 10.5l5.6-1.9zM19 16v4M17 18h4",
   right: "M5 12h14M13 6l6 6-6 6",
   left: "M19 12H5M11 6l-6 6 6 6",
@@ -150,4 +151,18 @@ export function AllergenPicker({ value, onChange, options }) {
       })}
     </div>
   );
+}
+
+export function Copy({ value, label }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      window.prompt("Copy this", value);
+    }
+  }
+  return <button className="btn small" onClick={copy}><Icon name={copied ? "check" : "copy"} size={16} />{copied ? "Copied" : label}</button>;
 }

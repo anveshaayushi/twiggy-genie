@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import Genie from "./Genie.jsx";
+import { GroupHome, GroupRoom, GuestGroup } from "./Group.jsx";
 import { DIETS, friendly, itemCount, rupees, words } from "./lib.js";
 import { CartPage, ConnectPage, MenuPage, OrdersPage, PreferencesPage, Welcome } from "./pages.jsx";
 import { Store } from "./store.js";
@@ -26,6 +27,7 @@ function useRoute() {
 export default function App() {
   const [token, setToken] = useState(stored);
   const [expired, setExpired] = useState(false);
+  const [page, id] = useRoute();
   const signIn = (value) => { store(value); setExpired(false); go(""); setToken(value); };
   const signOut = useCallback((ended = false) => {
     // Also end the token on the server. If the session had already ended there is nothing to end.
@@ -35,6 +37,8 @@ export default function App() {
     setExpired(ended);
     setToken(null);
   }, [token]);
+  // A friend with a group link needs no account.
+  if (!token && page === "group" && id) return <GuestGroup key={id} code={id} expired={expired} />;
   if (!token) return <Welcome api={api} onToken={signIn} expired={expired} />;
   return <Shell key={token} token={token} signOut={signOut} />;
 }
@@ -146,7 +150,7 @@ function Shell({ token, signOut }) {
     rev, revNow: () => count.current,
   };
   const items = itemCount(cart);
-  const links = [["", "Genie", "spark"], ["orders", "Orders", "receipt"], ["preferences", "Preferences", "sliders"], ["connect", "Connect", "hub"]];
+  const links = [["", "Genie", "spark"], ["group", "Group", "people"], ["orders", "Orders", "receipt"], ["preferences", "Preferences", "sliders"], ["connect", "Connect", "hub"]];
   const here = { cart: "", menu: "" }[page] ?? page;
   const nav = (withIcon) => links.map(([to, label, icon]) => (
     <a key={to} href={`#/${to}`} aria-current={here === to ? "page" : undefined}>{withIcon && <Icon name={icon} />}{label}</a>
@@ -163,6 +167,7 @@ function Shell({ token, signOut }) {
         </span>
       </div></header>
       {page === "cart" ? <CartPage review={id === "review"} /> : page === "orders" ? <OrdersPage id={id} /> : page === "menu" && id ? <MenuPage id={id} />
+        : page === "group" ? (id ? <GroupRoom key={id} code={id} token={token} onPlaced={updateOrder} /> : <GroupHome />)
         : page === "preferences" ? <PreferencesPage /> : page === "connect" ? <ConnectPage /> : <Genie />}
       {here === "" && page !== "cart" && items > 0 && (
         <div className="cartbar"><div><b>{items} {items === 1 ? "item" : "items"} • {rupees(cart.total)}</b><span className="fine">Nothing is ordered yet</span></div>

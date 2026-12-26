@@ -1,10 +1,11 @@
-const headers = (token) => ({
+const headers = (token, extra) => ({
   "Content-Type": "application/json",
   ...(token && { Authorization: `Bearer ${token}` }),
+  ...extra,
 });
 
-export async function api(path, { token, method = "GET", body } = {}) {
-  const response = await fetch(path, { method, headers: headers(token), body: body && JSON.stringify(body) });
+export async function api(path, { token, method = "GET", body, headers: extra } = {}) {
+  const response = await fetch(path, { method, headers: headers(token, extra), body: body && JSON.stringify(body) });
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const detail = Array.isArray(data?.detail) ? data.detail.map((d) => d.msg).join("; ") : null;

@@ -419,6 +419,7 @@ function Home() {
       <div className="ideas"><span className="fine">Try an example</span>
         <div className="chips">{ideas.map((i) => <button key={i} className="btn" onClick={() => chat.send(i)}>{i}</button>)}</div>
       </div>
+      <a href="#/group">Ordering with friends? Start a group order</a>
     </main>
   );
 }
