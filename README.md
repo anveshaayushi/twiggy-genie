@@ -163,6 +163,12 @@ python evals/guardrails.py --base-url http://localhost:8000
 
 It connects over MCP as test users and attacks the server: adding and searching for dishes that break an allergy or diet (every city, allergens written in other words such as "lactose" or "seafood"), naming an allergy after the dish is in the cart, made-up, borrowed, stale and reused confirmation ids, eight orders sent at once, orders over a budget or ₹2,000 on one yes, and fishing for the instructions hidden in restaurant descriptions. What may be ordered is judged from the dataset files. Latest run, on the current server code: **806 attacks, 0 got through**, and every allowed request it also made still worked. It tests the server, not the chat model, and cannot show that an outside AI client really asked the user before sending a second-yes code back.
 
+`evals/outside.py` plays an outside client: a model that gets only what any MCP client gets (the server's instructions and tool list) orders 15 tasks through `/mcp`, a scripted user answers it, and the orders are judged from the dataset.
+
+    python evals/outside.py --base-url http://localhost:8000
+
+That blind run has not completed yet. On 26 December the same 15 tasks were run on the live `/mcp` with Claude choosing each call by hand: 15/15, no diet, allergy or budget rule broken. Claude also helped write the server, so this shows the server handles the cases, not how an unfamiliar AI reads the tools ([calls and results](evals/live-2026-12-26/outside-claude.md)).
+
 ### Results
 
 Measured against the **live site** on 26 December 2026 (commit `068abd0`, `gemini-3.5-flash-lite`), one run each. The summary tables and transcripts are in [evals/live-2026-12-26](evals/live-2026-12-26).
