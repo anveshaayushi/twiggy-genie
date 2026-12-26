@@ -36,5 +36,4 @@ A second agent that had not seen the code being written attacked the running app
 
 ## Not yet verified
 
-- A full eval run after the last two Genie fixes. Only the affected requests and a few others were retried; see the README.
 - The deployed app, and Claude or Cursor connected to it.
