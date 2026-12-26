@@ -33,13 +33,14 @@ def unavailable_reason(user: UserCtx, restaurant: Restaurant) -> str | None:
     return None
 
 
-def dish_out(dish: Dish, diet: str, allergens: list[str]) -> DishOut:
+def dish_out(dish: Dish, diet: str, allergens: list[str], eta: int | None = None) -> DishOut:
     reason = rules.violation(dish, diet, allergens)
     sweet, tangy = taste.levels(dish.name)
     return DishOut(
         dish_id=dish.id, name=dish.name, veg_type=dish.veg_type, jain_friendly=dish.jain_friendly,
         spice_level=dish.spice_level, sweet_level=sweet, tangy_level=tangy, allergens=dish.allergens, price=dish.price,
         prep_minutes=dish.prep_minutes, rating=dish.rating, allowed=reason is None, blocked_reason=reason,
+        eta_minutes=eta,
     )
 
 
@@ -123,7 +124,7 @@ def search_restaurants(
         top = sorted(cheapest.values(), key=lambda d: (over(d), -d.rating, d.price))[:dishes_per_restaurant]
         results.append(_restaurant_out(
             user, r, matching_dishes=len(matches), eta_minutes=min(eta_for(user, r, d.prep_minutes) for d in top),
-            dishes=[dish_out(d, diet, allergens) for d in top],
+            dishes=[dish_out(d, diet, allergens, eta_for(user, r, d.prep_minutes)) for d in top],
         ))
 
     # Nothing by that name anywhere the user can order from: say so, or a model keeps searching for it.
@@ -148,8 +149,48 @@ def search_restaurants(
     elif not results:
         note = (f"Nothing orderable in {user.city} matches all of these constraints. Tell the user, "
                 "and suggest relaxing price, time or cuisine. Never relax diet or allergens.")
+
+    alternatives = []
+    if not results and not nowhere:
+        eligible = [  # diet, allergies, opening hours, the dish asked for and the sweet limit are never relaxed
+            (r, d, eta_for(user, r, d.prep_minutes)) for r in restaurants if unavailable_reason(user, r) is None
+            for d in menu[r.id]
+            if rules.violation(d, diet, allergens) is None and all(w in d.name.lower() for w in words)
+            and _tastes_right(d, max_sweet, min_tangy, max_tangy)
+        ]
+        alternatives = _closest(eligible, max_price, max_eta_minutes, min_spice, max_spice)
+
+    cart = db.get(Cart, user.id)
     return SearchOut(city=user.city, diet_applied=diet, allergens_excluded=allergens,
-                     restaurants=results[:limit], note=note, opens_at=opens_at)
+                     restaurants=results[:limit], note=note, opens_at=opens_at, max_total=cart.max_total,
+                     max_eta_minutes=cart.max_eta_minutes, alternatives=alternatives)
+
+
+def _closest(eligible: list[tuple[Restaurant, Dish, int]], max_price: int | None, max_eta: int | None,
+             min_spice: int | None, max_spice: int | None) -> list[str]:
+    """For a search that found nothing: the smallest change to one limit that would find something."""
+    limits = {"price": max_price, "time": max_eta, "spice": min_spice if min_spice is not None else max_spice}
+
+    def fits(skip: str):
+        return [(r, d, eta) for r, d, eta in eligible
+                if (skip == "price" or max_price is None or d.price <= max_price)
+                and (skip == "time" or max_eta is None or eta <= max_eta)
+                and (skip == "spice" or ((min_spice is None or d.spice_level >= min_spice)
+                                         and (max_spice is None or d.spice_level <= max_spice)))]
+
+    found = []
+    if limits["price"] is not None and (rows := fits("price")):
+        r, d, eta = min(rows, key=lambda x: (x[1].price, -x[1].rating))
+        found.append(f"Raise the price to ₹{d.price} (₹{d.price - max_price} more): {d.name} from {r.name}, {eta} min.")
+    if limits["time"] is not None and (rows := fits("time")):
+        r, d, eta = min(rows, key=lambda x: (x[2], x[1].price))
+        found.append(f"Allow {eta} min ({eta - max_eta} more): {d.name} from {r.name}, ₹{d.price}.")
+    if limits["spice"] is not None and (rows := fits("spice")):
+        wanted = limits["spice"]
+        r, d, eta = min(rows, key=lambda x: (abs(x[1].spice_level - wanted), -x[1].rating, x[1].price))
+        found.append(f"Accept spice {d.spice_level} of 5 instead of {wanted}: {d.name} from {r.name}, ₹{d.price}, "
+                     f"{eta} min.")
+    return found
 
 
 def get_menu(db: Session, user: UserCtx, restaurant_id: str, *, diet: str | None = None,
@@ -159,5 +200,7 @@ def get_menu(db: Session, user: UserCtx, restaurant_id: str, *, diet: str | None
         raise DomainError("restaurant_not_found", f"No restaurant with id {restaurant_id}.", status=404)
     diet, allergens = _limits(db, user, diet, exclude_allergens, remember_diet=True)
     dishes = db.scalars(select(Dish).where(Dish.restaurant_id == restaurant.id).order_by(Dish.id))
+    here = restaurant.city == user.city  # no delivery time for a place that does not deliver here
     return MenuOut(restaurant=_restaurant_out(user, restaurant),
-                   dishes=[dish_out(d, diet, allergens) for d in dishes])
+                   dishes=[dish_out(d, diet, allergens, eta_for(user, restaurant, d.prep_minutes) if here else None)
+                           for d in dishes])

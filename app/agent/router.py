@@ -60,8 +60,10 @@ async def chat(body: Message, request: Request, user: Me,
             log.exception("chat turn failed")
             await queue.put({"type": "error", "message": explain(error)})
         finally:
-            cost = (usage.get("prompt_tokens", 0) * settings.llm_input_usd_per_m
-                    + usage.get("completion_tokens", 0) * settings.llm_output_usd_per_m) / 1_000_000
+            # An estimate at the configured paid-tier prices; absent when no prices are set, never a made-up zero.
+            rates = settings.llm_input_usd_per_m, settings.llm_output_usd_per_m
+            cost = ((usage.get("prompt_tokens", 0) * rates[0] + usage.get("completion_tokens", 0) * rates[1])
+                    / 1_000_000) if any(rates) else None
             await queue.put({"type": "done", "latency_ms": round((time.perf_counter() - started) * 1000),
                              "cost_usd": cost, **usage})
             await queue.put(None)

@@ -66,6 +66,7 @@ class DishOut(BaseModel):
     rating: float
     allowed: bool = True
     blocked_reason: str | None = None
+    eta_minutes: int | None = None  # this dish alone, to this address
 
 
 class RestaurantOut(BaseModel):
@@ -83,6 +84,32 @@ class RestaurantOut(BaseModel):
     dishes: list[DishOut] = Field(default_factory=list)
 
 
+class WeatherOut(BaseModel):
+    temp_c: int
+    condition: str
+
+
+class PickOut(BaseModel):
+    dish: DishOut
+    restaurant_id: str
+    restaurant_name: str
+    cuisine: str
+    reasons: list[str]
+
+
+class RecommendOut(BaseModel):
+    greeting: str
+    meal: str
+    city: str
+    diet_applied: str
+    allergens_excluded: list[str]
+    budget: int | None  # no suggestion costs more than this
+    past_orders: int
+    favourite_cuisine: str | None = None
+    weather: WeatherOut | None = None  # absent when it could not be fetched
+    picks: list[PickOut]
+
+
 class SearchOut(BaseModel):
     city: str
     diet_applied: str
@@ -90,6 +117,9 @@ class SearchOut(BaseModel):
     restaurants: list[RestaurantOut]
     note: str | None = None
     opens_at: str | None = None  # set when every matching restaurant is outside its hours: next opening, IST
+    max_total: int | None = None  # the limits in force for this order
+    max_eta_minutes: int | None = None
+    alternatives: list[str] = Field(default_factory=list)  # when nothing matches: the smallest change that would
 
 
 class MenuOut(BaseModel):

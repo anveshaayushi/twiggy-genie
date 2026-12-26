@@ -74,5 +74,5 @@ def test_the_warning_travels_with_the_preview(chat):  # noqa: F811
     dish = find_dish(where=lambda d: "dairy" in d.allergens)
     chat.model.replies = [Reply(tool_calls=[call("add_to_cart", dish_id=dish.id)]),
                           Reply(tool_calls=[call("preview_order")])]
-    notes = of(chat("order something, dairy puts me in hospital"), "preview")[0]["notes"]
+    notes = of(chat("order dinner, dairy and me are enemies"), "preview")[0]["notes"]
     assert any(f"{dish.name} contains dairy" in note for note in notes)

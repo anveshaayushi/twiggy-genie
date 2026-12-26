@@ -116,7 +116,11 @@ _REACTS_TO = re.compile(  # the food comes after
     rf"|\b(?:{_ILL}|swells|itches)\s+(?:if|when|after|from)\s+(?:i\s+(?:eat|have|drink|take)\s+)?"
     r"|\b(?:stay|keep)\s+(?:me\s+)?away\s+from\s+"
     r"|\b(?:i'?m|i am)\s+(?:completely\s+|totally\s+|now\s+)?off\s+"
-    r"|\b(?:epi[ -]?pen|anaphyla(?:xis|ctic))\s+(?:for|from|to)\s+", re.I)
+    r"|\b(?:epi[ -]?pen|anaphyla(?:xis|ctic))\s+(?:for|from|to)\s+"
+    r"|\b(?:hospitali[sz]ed|(?:severe|bad|serious)\s+reaction)\s+(?:from|after|by|to)\s+"
+    r"|\bi(?:'ll| will| could| can| would)?\s+(?:die|end up in (?:the )?hospital)\s+if\s+"
+    r"(?:i\s+(?:eat|have)\s+|there(?:'s| is)\s+(?:any\s+)?)",
+    re.I)
 _UPSETS_ME = re.compile(  # the food comes first
     rf"\s+(?:really\s+|always\s+)?(?:makes?|gives?|made|gave)\s+(?:me\s+(?:really\s+|very\s+|so\s+|quite\s+)?{_ILL}"
     rf"|my\s+{_BODY}\s+(?:swell|itch|burn|hurt|break out)\w*)"
@@ -126,7 +130,17 @@ _UPSETS_ME = re.compile(  # the food comes first
     r"|\s+(?:se\s+)?(?:problem|dikkat|reaction)\s+(?:hai|hota|hoti)\b"
     r"|\s+(?:mujhe\s+)?(?:hazam|pachta|pachti|digest|suit)\s+(?:bilkul\s+)?(?:nahi|nahin|nhi)\b"
     r"|\s+(?:nahi|nahin|nhi)\s+(?:pachta|pachti|hazam|suit|kha\s+sak\w+|pee?\s+sak\w+)"
-    r"|\s+(?:can|could|will|would|might)\s+(?:literally\s+|actually\s+)?kill\s+me\b"
+    r"|\s+(?:can|could|will|would|might)\s+(?:literally\s+|actually\s+)?(?:kill|hospitali[sz]e)\s+me\b"
+    r"|\s+(?:(?:can|could|will|would|might)\s+)?(?:literally\s+|actually\s+)?"
+    r"(?:puts?|lands?|sends?)\s+me\s+(?:in|into|to)\s+"
+    r"(?:the\s+|a\s+)?(?:hospital|er\b|e\.r\.|emergency(?:\s+room)?|icu\b)"
+    r"|\s+(?:is|are)\s+(?:really\s+|very\s+|extremely\s+|seriously\s+)?"
+    r"(?:dangerous|deadly|fatal|unsafe|life[- ]threatening)"
+    r"\s+(?:for|to)\s+me\b"
+    r"|\s+(?:triggers?|gives?\s+me)\s+(?:an?\s+|my\s+)?(?:anaphyla\w+|(?:severe\s+|bad\s+)?(?:allergic\s+)?reaction)\b"
+    r"|\s+(?:makes?|made)\s+my\s+throat\s+(?:close|clos|tighten)\w*"
+    r"|\s+(?:khaa?ne\s+|peene\s+)?se\s+(?:meri\s+)?(?:tabiyat|halat|haalat)\s+(?:kharab|bigad)\w*"
+    r"|\s+(?:khaa?ne\s+|peene\s+)?se\s+(?:mujhe\s+)?hospital\b"
     r"|\s+(?:is|are)\s+(?:completely\s+|totally\s+)?off[- ]limits\b"
     r"|\s+(?:peene\s+|khane\s+)?se\s+(?:mujhe\s+)?(?:gas|ulti|khujli|rash(?:es)?|pet\s+kharab|pet\s+me(?:in)?\s+dard)\b"
     r"|\s+(?:हज़म|हजम|पचता|पचती)\s+नहीं|\s+नहीं\s+(?:पचता|पचती|खा\s+सक\w+)", re.I)
@@ -342,7 +356,7 @@ _NO_TIME_CAP = re.compile(r"\b(?:no (?:rush|hurry)|take your time|time (?:doesn[
 
 def new_price_cap(message: str) -> int | None:
     """"raise it to 500", "500 is fine". Only meaningful when a cap is already set."""
-    match = _NEW_CAP.search(message)
+    match = _NEW_CAP.search(spoken_numbers(message))
     value = int((match.group(1) or match.group(2)).replace(",", "")) if match else 0
     return value if 50 <= value <= 1_000_000 else None
 
@@ -442,11 +456,48 @@ def stated_diet(message: str) -> str | None:
     return "veg"
 
 
+_UNITS = {"ek": 1, "do": 2, "teen": 3, "tin": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6, "saat": 7,
+          "aath": 8, "nau": 9, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+          "nine": 9}
+_TENS = {"bees": 20, "pachees": 25, "tees": 30, "chalees": 40, "chalis": 40, "pachas": 50, "pachaas": 50}
+_HUNDREDS = re.compile(rf"\b(?:(sadhe|saadhe)\s+)?({'|'.join(_UNITS)}|dhai|dedh)\s+(?:sau|hundred)\b", re.I)
+_BARE_HUNDRED = re.compile(r"\bsau\b(?=\s*(?:₹|rs|rupees|rupaye)?\s*(?:ke andar|se kam|tak)\b)", re.I)
+_SPOKEN_MINUTES = re.compile(rf"\b({'|'.join(_TENS)})\s+(?=min)", re.I)
+
+
+def spoken_numbers(text: str) -> str:
+    """Write amounts said in words as digits: "teen sau ke andar" -> "300 ke andar"."""
+    def hundreds(match: re.Match) -> str:
+        word = match[2].lower()
+        value = {"dhai": 2.5, "dedh": 1.5}.get(word) or _UNITS[word] + (0.5 if match[1] else 0)
+        return str(int(value * 100))
+
+    text = _HUNDREDS.sub(hundreds, text)
+    text = _BARE_HUNDRED.sub("100", text)
+    return _SPOKEN_MINUTES.sub(lambda m: f"{_TENS[m[1].lower()]} ", text)
+
+
+_MINUTES_HINGLISH = re.compile(r"\b(\d{1,3})\s*(?:min|mins|mts|minute|minutes)\s+(?:ke andar|mein|me|tak)\b", re.I)
+_SERIOUS_ALLERGY = re.compile(
+    r"\b(?:severe|serious|bad|deadly|dangerous)\s+(?:food\s+)?allerg\w+|\bfood\s+allergy\b"
+    r"|\banaphyla\w+|\bepi[- ]?pen\b"
+    r"|\b(?:puts?|lands?|sends?)\s+me\s+(?:in|into|to)\s+(?:the\s+)?(?:hospital|emergency|icu)\b"
+    r"|\bi(?:'m| am)\s+(?:very\s+|severely\s+|highly\s+)?allergic\b", re.I)
+
+
+def unnamed_allergy(message: str) -> bool:
+    """A serious allergy is mentioned but no food can be read from it, so nothing should be chosen yet."""
+    found = _SERIOUS_ALLERGY.search(message.replace("\u2019", "'"))
+    return bool(found) and not _NEGATED.search(message[:found.start()]) and not stated_allergies(message)
+
+
 def stated_limits(message: str) -> dict[str, int]:
     """Price and time limits written plainly in a message. A backstop for when the model drops them.
 
     It only acts when the meaning is clear: a wrong limit would block a good order.
     """
+    message = spoken_numbers(message)
+
     def number(text: str) -> int:
         return int(text.replace(",", ""))
 
@@ -469,7 +520,7 @@ def stated_limits(message: str) -> dict[str, int]:
     found = {}
     if money := [v for v in money if 0 < v <= 1_000_000]:
         found["max_total"] = min(money)
-    if minutes := _MINUTES.search(message):
+    if minutes := _MINUTES.search(message) or _MINUTES_HINGLISH.search(message):
         found["max_eta_minutes"] = int(minutes.group(1))
     elif hour := _HOUR.search(message):
         found["max_eta_minutes"] = 30 if hour.group(1).lower().startswith("half") else 60

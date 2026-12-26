@@ -7,6 +7,7 @@ import pytest
 from conftest import find_dish
 
 from app import rules
+from app.config import get_settings
 from app.db import session_scope
 from app.errors import DomainError
 from app.services import cart, catalog, orders
@@ -43,8 +44,11 @@ def test_stated_total_limit_is_a_hard_cap(make_user):
     _, user = make_user()
     d = find_dish()
     assert refused(cart.add_to_cart, user, d.id, max_total=d.price - 1) == "over_max_total"
-    run(cart.add_to_cart, user, d.id, max_total=d.price)
-    assert refused(cart.add_to_cart, user, d.id) == "over_max_total"
+    # A bigger number alone does not get past the limit, with or without something in the cart.
+    assert refused(cart.add_to_cart, user, d.id, max_total=d.price) == "over_max_total"
+    run(cart.add_to_cart, user, d.id, max_total=d.price, raise_limits=True)  # the user asked for more
+    assert refused(cart.add_to_cart, user, d.id, max_total=d.price * 2) == "over_max_total"
+    assert run(cart.view_cart, user).max_total == d.price
 
 
 def test_place_needs_a_real_confirmation_and_never_duplicates(make_user):
@@ -221,12 +225,18 @@ def test_lifecycle_and_cancel_window(make_user, monkeypatch):
     order = run(orders.place_order, user, run(orders.preview_order, user).confirmation_id)
     start = order.placed_at
     seen = []
+    # Stages share the order's own ETA, sped up by SIM_SPEED.
+    step = order.eta_minutes * 60 / 4 / get_settings().sim_speed
+    left = []
     for stage in range(5):
-        monkeypatch.setattr(rules, "utcnow", lambda stage=stage: start + timedelta(seconds=120 * stage + 1))
-        seen.append(run(orders.track_order, user, order.order_id).status)
+        monkeypatch.setattr(rules, "utcnow", lambda stage=stage: start + timedelta(seconds=step * stage + 1))
+        tracked = run(orders.track_order, user, order.order_id)
+        seen.append(tracked.status)
+        left.append(tracked.minutes_remaining)
     assert seen == ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
+    assert left == sorted(left, reverse=True) and left[0] == order.eta_minutes and left[-1] == 0 and left[-2] > 0
     assert refused(orders.cancel_order, user, order.order_id) == "too_late_to_cancel"
-    monkeypatch.setattr(rules, "utcnow", lambda: start + timedelta(seconds=200))
+    monkeypatch.setattr(rules, "utcnow", lambda: start + timedelta(seconds=step + 1))
     assert run(orders.cancel_order, user, order.order_id).status == "CANCELLED"
 
 

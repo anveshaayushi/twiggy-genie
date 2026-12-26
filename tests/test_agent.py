@@ -82,7 +82,7 @@ def of(events, kind):
 
 def test_order_is_placed_only_after_yes_and_without_the_model(chat):
     prepare(chat.model)
-    events = chat("get me something")
+    events = chat("get me dinner")
     assert of(events, "preview") and not chat.orders()
     assert "place_order" not in chat.model.tools and "preview_order" in chat.model.tools
     assert of(events, "done")[0]["tool_calls"] == 2
@@ -101,7 +101,7 @@ def test_model_cannot_place_an_order_itself(chat):
 
 def test_yes_counts_only_right_after_a_preview(chat):
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat.model.replies = [Reply(content="Sure, what should I change?")]
     chat("yes but make it two")
     chat.model.replies = [Reply(content="Yes to what?")]
@@ -120,7 +120,7 @@ def test_large_order_is_asked_twice(chat):
 
 def test_no_keeps_the_cart(chat):
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat("no")
     chat.model.replies = [Reply(content="Yes to what?")]
     chat("yes")
@@ -139,7 +139,7 @@ def test_a_limit_in_the_message_holds_even_if_the_model_drops_it(chat):
 
 def test_the_confirmation_question_is_written_by_code(chat):
     prepare(chat.model, said="Added. Should I add a dessert too?")
-    events = chat("get me something")
+    events = chat("get me dinner")
     assert chat.model.calls == 2  # nothing the model writes can come after the preview
     after = events[events.index(of(events, "retract")[0]):]
     question = "".join(e["text"] for e in of(after, "token"))
@@ -149,7 +149,7 @@ def test_the_confirmation_question_is_written_by_code(chat):
 
 def test_a_statement_alongside_the_preview_is_kept(chat):
     prepare(chat.model, said="I picked the cheapest one.")
-    assert not of(chat("get me something"), "retract")
+    assert not of(chat("get me dinner"), "retract")
 
 
 @pytest.mark.parametrize("error, status, expected", [
@@ -163,7 +163,7 @@ def test_model_failures_are_explained(chat, monkeypatch, error, status, expected
                     response=httpx.Response(status, request=httpx.Request("POST", "http://model")))
 
     monkeypatch.setattr(chat.model, "complete", fail)
-    message = of(chat("get me something"), "error")[0]["message"]
+    message = of(chat("get me dinner"), "error")[0]["message"]
     assert expected in message and "provider detail" not in message
 
 

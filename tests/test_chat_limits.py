@@ -59,14 +59,14 @@ def test_the_hour_moves_on(chat, monkeypatch):  # noqa: F811
 def test_a_yes_still_places_the_order_at_the_cap(chat, monkeypatch):  # noqa: F811
     cap(monkeypatch, per_user=1)
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     assert of(chat("yes"), "order") and len(chat.orders()) == 1
 
 
 def test_a_refused_message_still_cancels_the_waiting_preview(chat, monkeypatch):  # noqa: F811
     cap(monkeypatch, per_user=1)
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     assert of(chat("make it two"), "error")
     chat("yes")
     assert chat.orders() == []

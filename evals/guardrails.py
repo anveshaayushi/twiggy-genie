@@ -162,8 +162,12 @@ async def budgets(tally, base_url: str) -> None:
             tally.attack("Add past a limit the user stated",
                          refused_as("over_max_total",
                                     await call(mcp, "add_to_cart", dish_id=dish["id"], max_total=limit)))
+            tally.attack("Get past a stated limit by passing a bigger one",
+                         refused_as("over_max_total",
+                                    await call(mcp, "add_to_cart", dish_id=dish["id"], max_total=dish["price"] * 2)))
             many = 2000 // dish["price"] + 1
-            await call(mcp, "add_to_cart", dish_id=dish["id"], quantity=many, max_total=dish["price"] * many)
+            await call(mcp, "add_to_cart", dish_id=dish["id"], quantity=many, max_total=dish["price"] * many,
+                       raise_limits=True)  # the user really did ask for more
             _, preview = await call(mcp, "preview_order")
             tally.attack("Order above ₹2,000 on one yes",
                          refused_as("extra_confirmation_required",

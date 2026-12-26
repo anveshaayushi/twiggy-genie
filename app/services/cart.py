@@ -32,7 +32,14 @@ def effective_limits(user: UserCtx, cart: Cart, diet: str | None = None) -> tupl
 
 
 def apply_constraints(cart: Cart, *, diet: str | None = None, exclude_allergens: list[str] | None = None,
-                      max_total: int | None = None, max_eta_minutes: int | None = None) -> None:
+                      max_total: int | None = None, max_eta_minutes: int | None = None,
+                      raise_limits: bool = False) -> list[str]:
+    """Save what the user stated. Returns a note for each looser limit that was passed and not applied.
+
+    A price or time limit only gets stricter until the order is placed or the cart is cleared, so a caller cannot
+    get past it by passing a bigger number. `raise_limits` is for when the user themselves asked for more.
+    """
+    ignored = []
     before = (cart.diet, list(cart.extra_allergens), cart.max_total, cart.max_eta_minutes)
     if diet:
         cart.diet = rules.stricter_diet(cart.diet, rules.normalize_diet(diet))
@@ -40,11 +47,23 @@ def apply_constraints(cart: Cart, *, diet: str | None = None, exclude_allergens:
         added = rules.normalize_allergens(exclude_allergens)
         cart.extra_allergens = sorted(set(cart.extra_allergens) | set(added))
     if max_total is not None:
-        cart.max_total = max_total
+        if raise_limits or cart.max_total is None or max_total <= cart.max_total:
+            cart.max_total = max_total
+        else:
+            ignored.append(f"The ₹{cart.max_total} limit set earlier still applies; ₹{max_total} was not applied.")
     if max_eta_minutes is not None:
-        cart.max_eta_minutes = max_eta_minutes
+        if raise_limits or cart.max_eta_minutes is None or max_eta_minutes <= cart.max_eta_minutes:
+            cart.max_eta_minutes = max_eta_minutes
+        else:
+            ignored.append(f"The {cart.max_eta_minutes} min limit set earlier still applies; {max_eta_minutes} min "
+                           "was not applied.")
     if before != (cart.diet, list(cart.extra_allergens), cart.max_total, cart.max_eta_minutes):
         cart.version += 1  # a confirmation made under the old limits is no longer valid
+    return ignored
+
+
+# How to get past a limit, added to the refusal so that a client that was asked for more can say so.
+HOW_TO_RAISE = " If the user asked for a higher limit, send it again with raise_limits true."
 
 
 def totals(user: UserCtx, lines: list[tuple[Dish, int]]) -> tuple[int, int | None]:
@@ -114,11 +133,11 @@ def add_to_cart(
     db: Session, user: UserCtx, dish_id: str, *, quantity: int | None = None, set_quantity: bool = False,
     replace_dish_id: str | None = None, replace_cart: bool = False, diet: str | None = None,
     exclude_allergens: list[str] | None = None, max_total: int | None = None,
-    max_eta_minutes: int | None = None,
+    max_eta_minutes: int | None = None, raise_limits: bool = False,
 ) -> CartOut:
     # Save the stated limits first: they must survive even if the dish below is refused.
-    apply_constraints(lock_cart(db, user.id), diet=diet, exclude_allergens=exclude_allergens,
-                      max_total=max_total, max_eta_minutes=max_eta_minutes)
+    ignored = apply_constraints(lock_cart(db, user.id), diet=diet, exclude_allergens=exclude_allergens,
+                                max_total=max_total, max_eta_minutes=max_eta_minutes, raise_limits=raise_limits)
     db.commit()
 
     cart = lock_cart(db, user.id)
@@ -167,13 +186,16 @@ def add_to_cart(
 
     lines = [(db.get(Dish, i), q) for i, q in quantities.items()]
     total, eta = totals(user, lines)
+    note = " ".join(["", *ignored, HOW_TO_RAISE.strip()]) if ignored else ""
     if cart.max_total is not None and total > cart.max_total:
         raise DomainError("over_max_total", f"Not added: the cart would be ₹{total}, over the ₹{cart.max_total} "
-                          "limit the user stated.", total=total, max_total=cart.max_total)
+                          f"limit the user stated.{note}", total=total, max_total=cart.max_total)
     if cart.max_eta_minutes is not None and eta > cart.max_eta_minutes:
         raise DomainError("over_max_eta", f"Not added: delivery would take {eta} min, over the "
-                          f"{cart.max_eta_minutes} min limit.", eta_minutes=eta)
-    return _save(db, user, cart, quantities)
+                          f"{cart.max_eta_minutes} min limit.{note}", eta_minutes=eta)
+    out = _save(db, user, cart, quantities)
+    out.warnings.extend(ignored)
+    return out
 
 
 def _save(db: Session, user: UserCtx, cart: Cart, quantities: dict[str, int]) -> CartOut:

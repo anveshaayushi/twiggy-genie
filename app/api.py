@@ -23,10 +23,11 @@ from app.schemas import (
     PreviewOut,
     ProfileIn,
     ProfileOut,
+    RecommendOut,
     SearchOut,
     UsualOut,
 )
-from app.services import cart, catalog, orders, users, usual
+from app.services import cart, catalog, orders, recommend, users, usual, weather
 
 router = APIRouter()
 
@@ -213,6 +214,13 @@ def preview(user: Me):
 def place(body: Place, user: Me):
     with session_scope() as db:
         return orders.place_order(db, user, body.confirmation_id, override_code=body.override_code)
+
+
+@router.get("/api/recommendations", response_model=RecommendOut)
+def recommendations(user: Me):
+    sky = weather.current(user.city)  # before the session opens: it may wait on the network
+    with session_scope() as db:
+        return recommend.recommend(db, user, weather=sky)
 
 
 @router.get("/api/usual", response_model=list[UsualOut])

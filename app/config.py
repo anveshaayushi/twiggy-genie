@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     travel_kmph: float = 20
     road_distance: bool = False  # ETA travel: straight line; true = by road, from data/road_km.json
     confirmation_ttl_minutes: int = 10
-    stage_seconds: int = 120  # order simulator: time spent in each status
+    sim_speed: float = 4  # order simulator: minutes of delivery that pass per real minute (1 = real time)
     high_value_limit: int = 2000
     token_ttl_days: int = 60
     eval_tokens_per_minute: int = 120
@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     chat_per_user_per_hour: int = 40  # caps on messages that reach the model
     chat_per_day: int = 500  # all accounts together
     mcp_url: str = ""  # where Genie finds the MCP server; default is this same process
+
+    # Suggestions use the weather when they can get it (Open-Meteo, no key)
+    weather_enabled: bool = True
+    weather_url: str = "https://api.open-meteo.com/v1/forecast"
 
     @field_validator("database_url")
     @classmethod

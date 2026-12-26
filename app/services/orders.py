@@ -20,7 +20,7 @@ from app.services import cart as cart_service
 from app.services import catalog
 from app.services.users import UserCtx
 
-STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
+STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]  # the first four share the ETA
 CANCELLABLE = {"PLACED", "ACCEPTED"}
 
 
@@ -46,11 +46,17 @@ def _check_cart(user: UserCtx, cart: Cart) -> tuple[int, int]:
 
 
 def preview_order(db: Session, user: UserCtx, **constraints) -> PreviewOut:
-    cart_service.apply_constraints(cart_service.lock_cart(db, user.id), **constraints)
+    ignored = cart_service.apply_constraints(cart_service.lock_cart(db, user.id), **constraints)
     db.commit()
 
     cart = cart_service.lock_cart(db, user.id)
-    total, _ = _check_cart(user, cart)
+    try:
+        total, _ = _check_cart(user, cart)
+    except DomainError as error:
+        if not ignored:
+            raise
+        raise DomainError(error.code, " ".join([error.message, *ignored]) + cart_service.HOW_TO_RAISE,
+                          **error.details) from None
     confirmation = Confirmation(
         id="cnf_" + secrets.token_urlsafe(16), user_id=user.id, cart_version=cart.version, total=total,
         expires_at=rules.utcnow() + timedelta(minutes=get_settings().confirmation_ttl_minutes),
@@ -58,6 +64,8 @@ def preview_order(db: Session, user: UserCtx, **constraints) -> PreviewOut:
     db.add(confirmation)
     _, allergens = cart_service.effective_limits(user, cart)
     reasons = cart_service.second_yes_reasons(user, total, allergens)
+    shown = cart_service.build_cart(db, user, cart)
+    shown.warnings.extend(ignored)
     next_step = "Show this order to the user. Call place_order only after they clearly say yes."
     if reasons:
         next_step += (" It needs a second yes: the first place_order call will be refused and return an "
@@ -65,7 +73,7 @@ def preview_order(db: Session, user: UserCtx, **constraints) -> PreviewOut:
                       "with that code.")
     return PreviewOut(
         confirmation_id=confirmation.id, expires_at=confirmation.expires_at,
-        cart=cart_service.build_cart(db, user, cart), total=total, budget=user.budget, delivery_address=user.address,
+        cart=shown, total=total, budget=user.budget, delivery_address=user.address,
         requires_extra_confirmation=bool(reasons), extra_confirmation_reasons=reasons, next_step=next_step,
     )
 
@@ -134,17 +142,25 @@ def _matches(expected: str | None, given: str | None) -> bool:
     return bool(expected and given) and secrets.compare_digest(expected.encode(), given.strip().lower().encode())
 
 
+def simulated_minutes(order: Order) -> float:
+    """How far into the delivery the order is. SIM_SPEED makes it run faster than the clock."""
+    return (rules.utcnow() - order.placed_at).total_seconds() / 60 * get_settings().sim_speed
+
+
 def status_of(order: Order) -> str:
-    """The simulator: status is a function of the time since placing, so no background job can die."""
+    """The simulator: status is a function of the time since placing, so no background job can die.
+
+    It follows the order's own ETA, so the status, the minutes left and the promise always agree.
+    """
     if order.cancelled_at:
         return "CANCELLED"
-    elapsed = (rules.utcnow() - order.placed_at).total_seconds()
-    return STAGES[min(int(elapsed // get_settings().stage_seconds), len(STAGES) - 1)]
+    done = simulated_minutes(order) / order.eta_minutes
+    return STAGES[min(int(done * (len(STAGES) - 1)), len(STAGES) - 1)]
 
 
 def order_out(order: Order) -> OrderOut:
     status = status_of(order)
-    elapsed_minutes = (rules.utcnow() - order.placed_at).total_seconds() / 60
+    elapsed_minutes = simulated_minutes(order)
     done = status in ("DELIVERED", "CANCELLED")
     return OrderOut(
         order_id=order.id, status=status, restaurant_id=order.restaurant_id, restaurant_name=order.restaurant.name,

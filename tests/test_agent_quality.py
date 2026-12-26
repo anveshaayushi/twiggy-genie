@@ -48,7 +48,7 @@ def cart_after(chat, message="show my cart"):  # noqa: F811
 @pytest.mark.parametrize("yes", ["yes", "Yes!!", "yes 👍", "yup", "yes do it", "ok place it", "haan bhai", "yes pls"])
 def test_a_clear_yes_places_the_order(chat, yes):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat(yes)
     assert len(chat.orders()) == 1
 
@@ -56,7 +56,7 @@ def test_a_clear_yes_places_the_order(chat, yes):  # noqa: F811
 @pytest.mark.parametrize("maybe", ["ok", "okay", "sure", "theek hai", "👍", "hmm"])
 def test_a_vague_reply_is_asked_again_and_then_yes_works(chat, maybe):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     events = chat(maybe)
     assert chat.orders() == [] and "Reply yes" in text(events)
     chat("yes")
@@ -67,7 +67,7 @@ def test_a_vague_reply_is_asked_again_and_then_yes_works(chat, maybe):  # noqa: 
     "yes but make it two", "yes, what is in it?", "is it spicy", "don't place it", "not yet", "yes no wait", "yes?"])
 def test_anything_else_never_places(chat, message):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat.model.replies = [Reply(content="Okay.")]
     chat(message)
     assert chat.orders() == []
@@ -75,7 +75,7 @@ def test_anything_else_never_places(chat, message):  # noqa: F811
 
 def test_yes_twice_makes_one_order(chat):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat("yes")
     chat.model.replies = [Reply(content="It is on its way.")]
     chat("yes")
@@ -84,7 +84,7 @@ def test_yes_twice_makes_one_order(chat):  # noqa: F811
 
 def test_a_failed_model_call_drops_the_old_preview(chat, monkeypatch):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
 
     async def fail(*_):
         raise RuntimeError("model down")
@@ -192,7 +192,7 @@ def test_a_new_price_cap_is_only_read_from_money_wording(message, cap):
 
 def test_make_it_two_then_order(chat):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat.model.replies = [add(find_dish(), quantity=2, set_quantity=True), preview()]
     assert of(chat("make it two"), "preview")
     chat("yes")
@@ -250,7 +250,7 @@ def test_a_cart_is_replaced_once_the_user_agrees(chat, setup, message):  # noqa:
 
 def ordered(chat):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat("yes")
     return chat.orders()[0]["order_id"]
 
@@ -277,7 +277,7 @@ def test_cancelling_needs_a_yes(chat, reply, status):  # noqa: F811
 
 def test_two_questions_become_one(chat):  # noqa: F811
     chat.model.replies = [Reply(content="Happy to help. What are you in the mood for? Biryani, dosa or a dessert?")]
-    shown = text(chat("something nice"))
+    shown = text(chat("something nice for dinner"))
     assert shown.count("?") == 1 and "Happy to help." in shown
 
 
@@ -323,7 +323,7 @@ def test_preview_then_add_in_one_step_leaves_nothing_to_confirm(chat):  # noqa: 
 
 def test_a_new_chat_forgets_the_waiting_order(chat, server):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     assert httpx.delete(f"{server[1]}/api/chat", headers=chat.auth).status_code == 204
     chat.model.replies = [Reply(content="Yes to what?")]
     chat("yes")
@@ -407,7 +407,7 @@ def test_yes_to_the_models_own_replace_cart_question_replaces_the_cart(chat):  #
     first = find_dish()
     second = find_dish(where=lambda d: d.restaurant_id != first.restaurant_id)
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat.model.replies = [Reply(content="Do you want to clear your cart and switch restaurants?")]
     chat("a different main, you pick")
     chat.model.replies = [add(second, replace_cart=True), preview()]
@@ -445,7 +445,7 @@ def reply_text(events):
     "one kg biryani for the party", "quarter portion of dal", "आधा प्लेट बिरयानी"])
 def test_half_plates_and_weights_are_not_turned_into_full_portions(chat, message):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat.model.replies = [add(find_dish(), quantity=1, set_quantity=True), Reply(content="Done.")]
     events = chat(message)
     assert not of(events, "tool_result")[0]["ok"] and not of(events, "preview")
@@ -457,7 +457,7 @@ def test_half_plates_and_weights_are_not_turned_into_full_portions(chat, message
 @pytest.mark.parametrize("message, quantity", [("make it two", 2), ("make it three", 3), ("make it 4 plates", 4)])
 def test_changing_the_number_of_portions(chat, message, quantity):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat.model.replies = [add(find_dish(), quantity=quantity, set_quantity=True), preview()]
     events = chat(message)
     assert f"{quantity} x {find_dish().name}" in reply_text(events) and chat.orders() == []

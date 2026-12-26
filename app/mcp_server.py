@@ -39,6 +39,9 @@ MaxTotal = Annotated[int | None, Field(
     ge=1, le=MAX_RUPEES, description="Order total limit in rupees the user stated. A hard cap.")]
 MaxEta = Annotated[int | None, Field(
     ge=1, le=MAX_MINUTES, description="Delivery time limit in minutes the user stated.")]
+RaiseLimits = Annotated[bool, Field(description=(
+    "Limits only get stricter during an order. Set true only when the user themselves asked for a higher "
+    "max_total or max_eta_minutes than before."))]
 
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
@@ -134,13 +137,14 @@ def build_server() -> MCPServer:
         exclude_allergens: Allergens = None,
         max_total: MaxTotal = None,
         max_eta_minutes: MaxEta = None,
+        raise_limits: RaiseLimits = False,
     ) -> CartOut:
         """Add, change, swap or remove a dish. Returns the whole cart."""
         with acting_user(ctx) as (db, user):
             return cart.add_to_cart(
                 db, user, dish_id, quantity=quantity, set_quantity=set_quantity, replace_dish_id=replace_dish_id,
                 replace_cart=replace_cart, diet=diet, exclude_allergens=exclude_allergens, max_total=max_total,
-                max_eta_minutes=max_eta_minutes,
+                max_eta_minutes=max_eta_minutes, raise_limits=raise_limits,
             )
 
     @mcp.tool(annotations=READ)
@@ -156,11 +160,13 @@ def build_server() -> MCPServer:
         exclude_allergens: Allergens = None,
         max_total: MaxTotal = None,
         max_eta_minutes: MaxEta = None,
+        raise_limits: RaiseLimits = False,
     ) -> PreviewOut:
         """Validate the cart and get the confirmation_id that place_order needs. Show the result to the user."""
         with acting_user(ctx) as (db, user):
             return orders.preview_order(db, user, diet=diet, exclude_allergens=exclude_allergens,
-                                        max_total=max_total, max_eta_minutes=max_eta_minutes)
+                                        max_total=max_total, max_eta_minutes=max_eta_minutes,
+                                        raise_limits=raise_limits)
 
     @mcp.tool(annotations=DESTRUCTIVE)
     def place_order(

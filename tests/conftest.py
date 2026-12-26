@@ -6,6 +6,7 @@ os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://twiggy:twiggy@localhost:5432/twiggy_test")
 os.environ["ENFORCE_HOURS"] = "true"
 os.environ["LLM_API_KEY"] = ""
+os.environ["WEATHER_ENABLED"] = "false"  # tests never call the weather service
 # The suite makes more test users per minute than the graders' endpoint allows.
 os.environ["EVAL_TOKENS_PER_MINUTE"] = "100000"
 

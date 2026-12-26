@@ -68,7 +68,7 @@ def test_each_user_sees_only_their_own_and_must_be_signed_in(server, make_user):
 
 def test_asking_for_the_usual_tells_the_model_what_it_is_and_places_nothing(chat):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat("yes")
     prepare(chat.model)
     events = chat("get me my usual")
@@ -80,7 +80,7 @@ def test_asking_for_the_usual_tells_the_model_what_it_is_and_places_nothing(chat
 
 def test_a_usual_asked_from_one_restaurant_never_offers_another(chat):  # noqa: F811
     prepare(chat.model)
-    chat("get me something")
+    chat("get me dinner")
     chat("yes")
     mine = find_dish().restaurant.name
     with session_scope() as db:
