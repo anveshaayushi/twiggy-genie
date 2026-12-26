@@ -5,11 +5,20 @@ import { AllergenRow, Disclaimer, Icon, Notice, VegMark, vegLabel } from "./ui.j
 
 const applied = (cart) => [DIETS[cart.diet_applied], ...cart.allergens_excluded.map((a) => `No ${words(a)}`)].join(" • ");
 
+/** "Within your ₹500 budget, ₹128 left": shown whenever the order fits. Going over is spelled out separately. */
+function budgetCheck({ budget, total, cart }) {
+  const limits = [budget, cart.max_total].filter((x) => x != null);
+  const cap = Math.min(...limits);
+  return limits.length && total <= cap ? `Budget check: within your ${rupees(cap)} budget, ${rupees(cap - total)} left.` : null;
+}
+
 export function Summary({ preview }) {
   const { cart } = preview;
   const menu = useMenu(cart.restaurant_id);
+  const budget = budgetCheck(preview);
   return (
     <>
+      {preview.notes?.map((note) => <Notice key={note} kind="warn">{amounts(note)}</Notice>)}
       <ul className="lines">
         {cart.items.map((i) => {
           const dish = menu?.dishes[i.dish_id];
@@ -25,6 +34,7 @@ export function Summary({ preview }) {
         })}
         <li className="total"><span>Total</span><span className="money big">{rupees(preview.total)}</span></li>
       </ul>
+      {budget && <p className="fine">{budget}</p>}
       <p className="meta">{preview.delivery_address} • about {cart.eta_minutes} min • {applied(cart)}</p>
       <Disclaimer />
     </>

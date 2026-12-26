@@ -14,7 +14,8 @@ function reduce(turn, event, rev) {
   const steps = turn.steps;
   switch (event.type) {
     case "token":
-      // After a preview, order or refusal the server repeats it as text. The cards already say it.
+      // After a preview, order or refusal the server repeats it as text. The cards already say it:
+      // anything the numbers alone do not show arrives as the preview's notes.
       return turn.preview || turn.order || turn.second || turn.refused ? turn : { ...turn, text: turn.text + event.text };
     case "retract":
       return { ...turn, text: "" };
@@ -30,7 +31,7 @@ function reduce(turn, event, rev) {
       return next;
     }
     case "preview":
-      return { ...turn, preview: { ...clean(event.preview), rev } };
+      return { ...turn, preview: { ...clean(event.preview), notes: event.notes ?? [], rev } };
     case "order":
       return { ...turn, order: event.order };
     case "error":

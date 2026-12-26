@@ -67,3 +67,12 @@ def test_hindi_allergy_words(term, labels):
 ])
 def test_allergies_read_from_a_message(message, labels):
     assert rules.stated_allergies(message) == labels
+
+
+def test_the_warning_travels_with_the_preview(chat):  # noqa: F811
+    """The chat page shows the card, not the text after it, so a warning has to be part of the preview."""
+    dish = find_dish(where=lambda d: "dairy" in d.allergens)
+    chat.model.replies = [Reply(tool_calls=[call("add_to_cart", dish_id=dish.id)]),
+                          Reply(tool_calls=[call("preview_order")])]
+    notes = of(chat("order something, dairy puts me in hospital"), "preview")[0]["notes"]
+    assert any(f"{dish.name} contains dairy" in note for note in notes)

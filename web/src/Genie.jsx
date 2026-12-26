@@ -230,7 +230,7 @@ function Waiting({ turn }) {
   return (
     <div className="waiting" role="status">
       <i className="pulse" />
-      <div><b>{turn.steps.length ? "Deciding what to do next" : "Reading your request"}</b><span>This usually takes 10 to 20 seconds.</span></div>
+      <div><b>{turn.steps.length ? "Deciding what to do next" : "Reading your request"}</b><span>This usually takes a few seconds.</span></div>
     </div>
   );
 }

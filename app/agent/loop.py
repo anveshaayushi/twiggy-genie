@@ -20,8 +20,7 @@ from app.agent.named import dish_names, named_dishes, other_place, unknown_place
 from app.db import session_scope
 from app.models import Cart, ChatState, Dish
 from app.services import cart as cart_service
-from app.services import catalog
-from app.services import users
+from app.services import catalog, users
 from app.services.usual import HISTORY, usual_orders
 
 MAX_STEPS = 8  # model calls per user message
@@ -41,8 +40,10 @@ ASKS_TO_SWITCH = re.compile(r"\b(?:clear|empty|replace|switch|scrap|reset|start 
                             r"|\bcart\b[^.!?]{0,30}\b(?:clear|empty|replace|switch|reset)\b|\bnew cart\b", re.I)
 # Words that mark a message in Latin letters as Hindi or Hinglish. Without one, or Devanagari, it is English.
 HINDI = re.compile(r"[\u0900-\u097F]|\b(?:hai|hain|nahi|nahin|mujhe|mera|meri|humein|kuch|koi|chahiye|mangwa|mangao|"
-                   r"mangwao|karo|kardo|kar|dena|dedo|andar|wala|wali|teekha|tikha|meetha|khatta|khana|khilao|bhej|bhejo|"
-                   r"aur|thoda|zyada|kam|bhookh|bhai|yaar|ke|ka|ki|ko|se|par|haan|acha|accha|kya|lao|laga|abhi)\b", re.I)
+                   r"mangwao|karo|kardo|kar|dena|dedo|andar|wala|wali"
+                   r"|teekha|tikha|meetha|khatta|khana|khilao|bhej|bhejo|"
+                   r"aur|thoda|zyada|kam|bhookh|bhai|yaar|ke|ka|ki"
+                   r"|ko|se|par|haan|acha|accha|kya|lao|laga|abhi)\b", re.I)
 
 # Half plates, quarters and weights. No menu sells them, so a full portion must not quietly stand in.
 PART_PORTION = re.compile(
@@ -101,7 +102,8 @@ You have no more tool calls for this message, and no order has been prepared. In
 what you looked for and what you could or could not find, and ask one question about how to go on."""
 
 ASKS_FOR_USUAL = re.compile(
-    r"\b(usual|same as (my )?last (time|order)|same again|order (it |that )?again|reorder|repeat (my )?(last )?order)\b",
+    r"\b(usual|same as (my )?last (time|order)|same again"
+    r"|order (it |that )?again|reorder|repeat (my )?(last )?order)\b",
     re.I)
 
 # A message that only changes how many: "make it three", "3 plate kar do". Code does this itself, so it is
@@ -211,7 +213,8 @@ def _ask_first(token: str, message: str) -> tuple[str, str, list[str]]:
                 ["portion"])
     if place := unknown_place(message):
         return (f"Not added: no restaurant called '{place}' exists. Do not substitute one. Tell the user, name one "
-                "alternative and ask if they want it.", f"I couldn't find a restaurant called {place.title()}.", [place])
+                "alternative and ask if they want it.",
+                 f"I couldn't find a restaurant called {place.title()}.", [place])
     wanted, nowhere = _missing(token, message)
     if wanted and len(nowhere) == len(wanted):
         names = " or ".join(d.title() for d in nowhere)
@@ -356,8 +359,9 @@ async def _set_quantity(mcp: Client, dish_id: str, count: int, history: list[dic
     if ok:
         ok, data, _ = await _call(mcp, "preview_order", {}, emit)
     if ok:
-        await emit({"type": "preview", "preview": data})
-        await _say(history, _question(data, await asyncio.to_thread(_heads_up, history, data)), emit)
+        heads_up = await asyncio.to_thread(_heads_up, history, data)
+        await _show(data, emit, heads_up)
+        await _say(history, _question(data, heads_up), emit)
         return {"confirmation_id": data["confirmation_id"], "preview": data}
     if data.get("error") == "over_max_total":
         why = f"{count} would cost more than the limit you gave. To go higher, give me a new one, like 'under 900'."
@@ -422,6 +426,11 @@ async def _place(mcp: Client, pending: dict, history: list[dict], emit: Emit) ->
     return None
 
 
+async def _show(preview: dict, emit: Emit, *notes: str) -> None:
+    """Send the order preview. Warnings go with it: the chat page shows the card instead of the text that follows."""
+    await emit({"type": "preview", "preview": preview, "notes": [note for note in notes if note]})
+
+
 def _question(preview: dict, heads_up: str = "") -> str:
     """The confirmation question. Written by code from the server's numbers, never by the model."""
     cart = preview["cart"]
@@ -444,8 +453,8 @@ async def _ask_again(pending: dict, history: list[dict], emit: Emit) -> dict:
         await _say(history, " ".join(pending.get("reasons", [])) + " Reply yes to place it anyway, or no to keep "
                             "editing.", emit)
     else:
-        await emit({"type": "preview", "preview": pending["preview"]})
         heads_up = await asyncio.to_thread(_heads_up, history, pending["preview"])
+        await _show(pending["preview"], emit, heads_up)
         await _say(history, "Just to be sure. " + _question(pending["preview"], heads_up), emit)
     return pending
 
@@ -548,9 +557,9 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
         if preview:
             if asked:
                 await _retract(history, emit)
-            await emit({"type": "preview", "preview": preview})
             swapped = await asyncio.to_thread(_swap_note, token, history[_last_user(history)]["content"], preview)
             heads_up = await asyncio.to_thread(_heads_up, history, preview)
+            await _show(preview, emit, swapped, heads_up)
             await _say(history, f"{swapped} {_question(preview, heads_up)}".strip(), emit)
             return pending
 
@@ -607,7 +616,9 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                     usage["tool_calls"] += 3
                     pending = await _set_quantity(mcp, dish_id, count, history, emit)
                 else:
-                    note = await asyncio.to_thread(_usual_note, token, message) if ASKS_FOR_USUAL.search(message) else ""
+                    note = ""
+                    if ASKS_FOR_USUAL.search(message):
+                        note = await asyncio.to_thread(_usual_note, token, message)
                     pending = await _think(mcp, model, history, emit, usage, caps, new_cart, token, note)
 
     await asyncio.to_thread(_save, user_id, _trim(history), pending)
