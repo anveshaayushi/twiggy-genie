@@ -116,6 +116,10 @@ ASKS_FOR_USUAL = re.compile(
 CLAIMS_SAFE = re.compile(r"\b(?:allergen|allergy|nut|peanut|dairy|gluten|egg|soy|shellfish)[- ](?:free|safe)\b"
                          r"|\bsafe (?:for|with) (?:you|your allerg\w+)", re.I)
 AS_LISTED = "Allergens are as the menu lists them; with a serious allergy, check with the restaurant."
+# A sentence that promises safety is removed altogether, unless it is saying that nothing can be promised.
+PROMISES_SAFE = re.compile(r"\b(?:completely|totally|entirely|fully|guaranteed|100 ?%)[^.!?]*\b(?:free|safe)\b"
+                           r"|\bsafe (?:for|with|to eat)\b|\ballerg(?:en|y)[- ](?:free|safe)\b", re.I)
+NOT_PROMISING = re.compile(r"\b(?:not|never|cannot|no guarantee)\b|n['\u2019]t\b", re.I)
 
 # "change it", "isko hata do": with one dish in the cart "it" is clear, with several Genie asks which.
 CHANGE_IT = re.compile(
@@ -510,6 +514,15 @@ def _says_something(text: str) -> bool:
     return bool(re.search(r"\w", text))  # a model sometimes answers with nothing but "."
 
 
+def _no_promises(text: str) -> str:
+    """The reply without any claim that a dish is safe: menu data cannot show that."""
+    sentences = re.split(r"(?<=[.!?।])\s+", text)
+    kept = " ".join(s for s in sentences if not PROMISES_SAFE.search(s) or NOT_PROMISING.search(s))
+    if AS_LISTED in kept or (kept == text and not CLAIMS_SAFE.search(text)):
+        return kept
+    return f"{kept} {AS_LISTED}".strip()
+
+
 async def _finish(history: list[dict], text: str, used: set[str], emit: Emit, token: str) -> None:
     """End the turn with the model's last message, already in the history and on screen, corrected if needed."""
     if _says_something(text):
@@ -518,8 +531,7 @@ async def _finish(history: list[dict], text: str, used: set[str], emit: Emit, to
         _, must_say, names = await asyncio.to_thread(_ask_first, token, history[_last_user(history)]["content"])
         if must_say and not any(name in tidy.lower() for name in names):
             tidy = f"{must_say} {tidy}"
-        if CLAIMS_SAFE.search(tidy) and AS_LISTED not in tidy:
-            tidy = f"{tidy} {AS_LISTED}"
+        tidy = _no_promises(tidy)
     else:
         tidy = await asyncio.to_thread(_dead_end, token, history[_last_user(history)]["content"])
     if tidy != text.strip():
