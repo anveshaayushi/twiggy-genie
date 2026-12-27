@@ -1,7 +1,7 @@
 // The photos are openly licensed, and most of those licences ask for the author and licence to be named.
 const FILES = import.meta.glob("./img/photos/credits.json", { eager: true, import: "default" });
 const CREDITS = Object.entries(FILES["./img/photos/credits.json"] ?? {});
-const dish = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+const dish = (slug) => slug.replace(/-\d+$/, "").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 export default function Credits() {
   return (

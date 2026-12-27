@@ -29,14 +29,15 @@ export const cuisineOf = (cuisine) => CUISINES[cuisine] ?? OTHER;
 
 // Dishes that stand for each cuisine on restaurant cards.
 const COVERS = {
-  "North Indian": ["butter-chicken", "paneer-butter-masala", "dal-makhani", "chole-bhature", "aloo-paratha", "rogan-josh", "kadai-paneer"],
+  "North Indian": ["butter-chicken", "paneer-butter-masala", "dal-makhani", "chole-bhature", "aloo-paratha", "rogan-josh", "kadai-paneer",
+    "butter-chicken-2", "chole-bhature-2", "aloo-paratha-2"],
   "South Indian": ["masala-dosa", "idli-sambar", "medu-vada", "mysore-masala-dosa", "lemon-rice", "rava-upma"],
-  "Street Food": ["pani-puri", "pav-bhaji", "bhel-puri", "vada-pav", "dabeli", "chicken-kathi-roll"],
-  Chinese: ["veg-hakka-noodles", "veg-manchurian", "chilli-paneer", "kung-pao-chicken", "schezwan-fried-rice"],
+  "Street Food": ["pani-puri", "pav-bhaji", "bhel-puri", "vada-pav", "dabeli", "chicken-kathi-roll", "dabeli-2"],
+  Chinese: ["veg-hakka-noodles", "veg-manchurian", "chilli-paneer", "kung-pao-chicken", "schezwan-fried-rice", "chilli-paneer-2"],
   Biryani: ["hyderabadi-chicken-biryani", "mutton-biryani", "egg-biryani", "paneer-biryani", "veg-dum-biryani"],
   Healthy: ["quinoa-salad", "sprouts-chaat", "grilled-chicken-bowl", "millet-khichdi", "paneer-tikka-salad"],
   Seafood: ["prawn-curry", "fish-fry", "crab-masala", "veg-thali"],
-  Desserts: ["gulab-jamun", "rasmalai", "chocolate-brownie", "fruit-custard", "peanut-chikki"],
+  Desserts: ["gulab-jamun", "rasmalai", "chocolate-brownie", "fruit-custard", "peanut-chikki", "chocolate-brownie-2"],
 };
 const covers = (cuisine) => (COVERS[cuisine] ?? []).map(dishPhoto).filter(Boolean);
 

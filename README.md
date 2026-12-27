@@ -27,6 +27,8 @@ Food ordering for AI assistants: a commerce API, a remote MCP server, and Genie,
 
 Taken from a local run of the app.
 
+Some dishes have openly licensed photos from Wikimedia Commons, credited on the Photo credits page. A photo shows the kind of dish, not a restaurant's own plate. Other dishes keep the drawn artwork.
+
 ## How an order happens
 
 ```mermaid
