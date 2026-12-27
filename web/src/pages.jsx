@@ -526,6 +526,7 @@ export function Welcome({ api, onToken, expired }) {
         {expired && <Notice kind="warn" title="Your session ended.">Log in again, or start a new demo.</Notice>}
         <button type="button" className="btn orange full" disabled={busy} onClick={instant}>Try Genie instantly<Icon name="right" size={18} /></button>
         <p className="hint">No sign-up: Bengaluru, everything on the menu, ₹500 budget. Or set your own below.</p>
+        <p className="fine">Hosted on Render’s free tier: after a restart or a quiet spell, the first request can take about 60 seconds.</p>
         <div className="tabs" role="group" aria-label="How to start">
           {[["demo", "Try a demo"], ["signup", "Sign up"], ["login", "Log in"]].map(([key, label]) => (
             <button key={key} type="button" aria-pressed={mode === key} onClick={() => { setMode(key); setError(""); }}>{label}</button>

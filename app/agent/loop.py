@@ -975,6 +975,86 @@ async def _search(mcp: Client, arguments: dict, history: list[dict], caps: dict,
     return ok, data, text, arguments
 
 
+def _limited(caps: dict) -> bool:
+    return "max_total" in caps or "max_eta_minutes" in caps
+
+
+def _mark_over(menu: dict, caps: dict) -> dict:
+    """A menu is filtered by diet and allergy only, so say on each dish which limit of this order it misses."""
+    dishes = []
+    for dish in menu["dishes"]:
+        price, minutes, misses = dish["price"], dish.get("eta_minutes"), []
+        if price > caps.get("max_total", price):
+            misses.append(f"₹{price} is over the ₹{caps['max_total']} limit")
+        if minutes and minutes > caps.get("max_eta_minutes", minutes):
+            misses.append(f"{minutes} min is over the {caps['max_eta_minutes']} minute limit")
+        dishes.append(dish | {"outside_limits": "; ".join(misses)} if misses else dish)
+    return menu | {"dishes": dishes}
+
+
+def _eligible(token: str, restaurant_id: str, caps: dict) -> dict:
+    """What one restaurant has inside every limit, by the same search the cards use."""
+    with session_scope() as db:
+        user = users.authenticate(db, token)
+        return catalog.search_restaurants(
+            db, user, restaurant_id=restaurant_id, max_price=caps.get("max_total"),
+            max_eta_minutes=caps.get("max_eta_minutes"), max_sweet=caps.get("max_sweet"), remember_diet=False,
+        ).model_dump()
+
+
+def _checked_reply(found: dict, caps: dict, in_cart: bool, hindi: bool, each: int) -> str:
+    """What there is within the limits, written from a checked search rather than by the model.
+
+    With `each` at 1 it names what the cards show: the first dish of each of the first four restaurants.
+    """
+    limits_on = [f"₹{caps['max_total']}"] if "max_total" in caps else []
+    if "max_eta_minutes" in caps:
+        limits_on.append(f"{caps['max_eta_minutes']} minutes")
+    within = (" aur " if hindi else " and ").join(limits_on)
+    diet = [found["diet_applied"]] if found.get("diet_applied") not in (None, "nonveg") else []
+    rules_on = diet + [f"no {a.replace('_', ' ')}" for a in found.get("allergens_excluded") or []]
+    also = f" ({', '.join(rules_on)})" if rules_on else ""
+    unchanged = "Aapka cart waisa hi hai." if hindi else "Your cart is unchanged."
+    picks = [(r["name"], d) for r in found["restaurants"][:4] for d in r["dishes"][:each]]
+    if not picks:
+        reply = [f"{within} ke andar{also} abhi kuch nahi mila." if hindi else
+                 f"I found nothing that can be delivered now within {within}{also}."]
+        if found.get("opens_at"):
+            reply.append(f"The next opening is at {found['opens_at']} IST.")
+        if found.get("alternatives"):
+            reply.append("These would mean changing a limit: " + " ".join(found["alternatives"]))
+        return " ".join([*reply, unchanged])
+    listed = [f"{d['name']} {'-' if hindi else 'from'} {name}, ₹{d['price']}, "
+              f"{'' if hindi else 'about '}{d['eta_minutes']} min" for name, d in picks]
+    head = f"{within} ke andar{also} ye mila:" if hindi else f"Here is what I found within {within}{also}:"
+    reply = [head, *(f"{n}. {line}" for n, line in enumerate(listed, 1))]
+    if in_cart and "max_total" in caps:
+        reply.append(f"₹{caps['max_total']} har dish ke liye alag se check hua hai, cart ke saath jodkar nahi." if hindi
+                     else f"Each is checked against ₹{caps['max_total']} on its own, not added to your cart.")
+    if found.get("allergens_excluded"):
+        reply.append(AS_LISTED)
+    one = len(listed) == 1
+    ask = ("Add kar doon?" if one else "Kaunsa add karun?") if hindi else (
+        "Should I add it?" if one else "Which one should I add?")
+    return "\n".join([*reply, f"{unchanged} {ask}"])
+
+
+async def _answer_from_checks(history: list[dict], searched: dict | None, menu_of: str, empty_search: dict | None,
+                              caps: dict, token: str, emit: Emit) -> dict | None:
+    """Replace the model's words on what is available with the checked results. Changes no cart."""
+    said = history[_last_user(history)]["content"]
+    found = searched or await asyncio.to_thread(_eligible, token, menu_of, caps)
+    _, cart_dishes = await asyncio.to_thread(_cart_facts, token)
+    reply = _checked_reply(found, caps, bool(cart_dishes), bool(HINDI.search(said)), 1 if searched else 4)
+    _, must_say, names = await asyncio.to_thread(_ask_first, token, said)
+    if must_say and not any(name in reply.lower() for name in names):
+        reply = f"{must_say} {reply}"
+    history[-1]["content"] = reply
+    await emit({"type": "retract"})
+    await emit({"type": "token", "text": reply})
+    return None if found["restaurants"] else await _offer(token, said, empty_search, history, emit)
+
+
 async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dict,
                  caps: dict, new_cart: bool, token: str, note: str = "", browsing: bool = False,
                  leaving: dict | None = None) -> dict | None:
@@ -1002,8 +1082,15 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
     if not HINDI.search(said):
         prompt += "\n- The latest message is in English: reply in English."
 
+    searched, menu_of = None, ""  # the checked results seen this turn
+
+    def from_checks() -> bool:
+        """Only asking, under a price or time limit, and something was looked up: code writes the reply."""
+        return browsing and _limited(caps) and bool(used & {"search_restaurants", "get_menu"})
+
     async def on_text(text: str) -> None:
-        await emit({"type": "token", "text": text})
+        if not from_checks():  # or the model's words would show for a moment before being replaced
+            await emit({"type": "token", "text": text})
 
     for _ in range(MAX_STEPS):
         reply = await model.complete([{"role": "system", "content": prompt}, *_for_model(history)], tools, on_text)
@@ -1024,6 +1111,8 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
                 history.pop()
                 await emit({"type": "retract"})
                 continue
+            if from_checks():
+                return await _answer_from_checks(history, searched, menu_of, empty_search, caps, token, emit)
             await _finish(history, reply.content or "", used, emit, token)
             if pending is None and "?" in (reply.content or "") and ASKS_TO_SWITCH.search(reply.content):
                 return {"new_cart": True}  # so that the yes to this question is enough to replace the cart
@@ -1074,6 +1163,8 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
                 elif name == "search_restaurants":
                     ok, data, text, arguments = await _search(mcp, arguments, history, caps, token, emit)
                     empty_search = arguments if ok and not data["restaurants"] else None
+                    if ok and (data["restaurants"] or not (searched and searched["restaurants"])):
+                        searched = data
                 elif name == "add_to_cart" and leaving and (
                         refusal := await asyncio.to_thread(_hold_swap, leaving, arguments, said)):
                     ok, data, text = False, {}, refusal
@@ -1091,8 +1182,11 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
                     text += hint
                 if ok:
                     used.add(name)
+                    if name == "get_menu":
+                        menu_of = data["restaurant"]["restaurant_id"]
                     if isinstance(data, dict) and text.startswith("{"):
-                        text = json.dumps(_slim(data), ensure_ascii=False, separators=(",", ":"))
+                        shown = _mark_over(data, caps) if name == "get_menu" else data
+                        text = json.dumps(_slim(shown), ensure_ascii=False, separators=(",", ":"))
             history.append({"role": "tool", "tool_call_id": call["id"], "content": text[:MAX_TOOL_CHARS]})
 
             if ok and name == "preview_order":
@@ -1128,6 +1222,9 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
     reply = await model.complete([{"role": "system", "content": prompt + OUT_OF_STEPS}, *_for_model(history)], [],
                                  on_text)
     _count(usage, reply)
+    if from_checks():
+        history.append({"role": "assistant", "content": ""})
+        return await _answer_from_checks(history, searched, menu_of, empty_search, caps, token, emit)
     if _says_something(reply.content or ""):
         history.append({"role": "assistant", "content": reply.content})
         await _finish(history, reply.content, used, emit, token)
