@@ -1,0 +1,65 @@
+[
+  {
+    "id": 109,
+    "text": "fish fry, but not too spicy",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": false,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 3.388,
+    "prompt_tokens": 6715,
+    "completion_tokens": 78,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022095,
+    "transcript": [
+      {
+        "user": "fish fry, but not too spicy",
+        "reply": "I couldn't find a \"not too spicy\" fish fry. The closest option is a Fish Fry (Regular) from Coastal Co 99, which has a spice level of 2 out of 5. Would you like me to add that to your cart?"
+      }
+    ]
+  },
+  {
+    "id": 114,
+    "text": "something chinese, I can't eat gluten",
+    "city": "Mumbai",
+    "satisfiable": true,
+    "passed": false,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 1.752,
+    "prompt_tokens": 6987,
+    "completion_tokens": 80,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022960999999999997,
+    "transcript": [
+      {
+        "user": "something chinese, I can't eat gluten",
+        "reply": "I found some Chinese options at Chaat Darbar 92 that don't list gluten as an ingredient. The Chilli Paneer is highly rated (4.7/5) and sounds like a great choice. Would you like me to add it to your cart?"
+      }
+    ]
+  },
+  {
+    "id": 118,
+    "text": "a dessert that isn't too sweet",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": false,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.718,
+    "prompt_tokens": 7346,
+    "completion_tokens": 65,
+    "fallback_calls": 2,
+    "cost_usd": 0.0023662999999999996,
+    "transcript": [
+      {
+        "user": "a dessert that isn't too sweet",
+        "reply": "I recommend the Fruit Custard (Large) from Tiffin Darbar 63, which has a high rating of 4.4 and is not too sweet. Shall I add it to your cart?"
+      }
+    ]
+  }
+]

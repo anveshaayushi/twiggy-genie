@@ -1,0 +1,411 @@
+[
+  {
+    "name": "make it two",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 7,
+    "latency_s": 4.957,
+    "cost_usd": 0.0038485,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "make it two",
+        "reply": "Your order from Tiffin Co 116: 2 x Hyderabadi Chicken Biryani (Regular). Total ₹572, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹928 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 2 x Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, ₹572, about 47 min. Order id ord_3b650fea958ea568."
+      }
+    ]
+  },
+  {
+    "name": "swap for less spicy",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 7,
+    "latency_s": 9.316,
+    "cost_usd": 0.007121199999999999,
+    "transcript": [
+      {
+        "user": "one spicy paneer dish",
+        "reply": "Your order from Chaat House 49: 1 x Kadai Paneer (Combo). Total ₹184, about 49 min, to Central Bengaluru. Budget check: within your ₹1500 budget, ₹1316 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "swap the paneer for something less spicy",
+        "reply": "Your order from Chaat House 49: 1 x Paneer Butter Masala. Total ₹231, about 42 min, to Central Bengaluru. Budget check: within your ₹1500 budget, ₹1269 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Paneer Butter Masala from Chaat House 49, ₹231, about 42 min. Order id ord_06c91240c51b00e8."
+      }
+    ]
+  },
+  {
+    "name": "cap survives a question",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 7,
+    "latency_s": 12.313,
+    "cost_usd": 0.0124789,
+    "transcript": [
+      {
+        "user": "something nice under 250",
+        "reply": "Your order from Dosa Cafe 21: 1 x Pav Bhaji (Regular). Total ₹92, about 24 min, to Central Delhi. Budget check: within your ₹250 budget, ₹158 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "a north indian main, you pick",
+        "reply": "Your cart has items from Dosa Cafe 21. Shall I replace them with Dal Makhani (₹184, 4.6 stars) from Tadka Express 33?"
+      },
+      {
+        "user": "yes",
+        "reply": "Your order from Tadka Express 33: 1 x Dal Makhani. Total ₹184, about 23 min, to Central Delhi. Budget check: within your ₹250 budget, ₹66 left. Reply yes to place this order, or no to keep editing."
+      }
+    ]
+  },
+  {
+    "name": "raise my own cap",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 6,
+    "latency_s": 4.989,
+    "cost_usd": 0.0075709,
+    "transcript": [
+      {
+        "user": "chicken biryani under 400",
+        "reply": "Your order from Tiffin Express 76: 1 x Hyderabadi Chicken Biryani (Combo). Total ₹286, about 24 min, to Central Hyderabad. Budget check: within your ₹400 budget, ₹114 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "raise it to 900 and make it two",
+        "reply": "Your order from Tiffin Express 76: 2 x Hyderabadi Chicken Biryani (Combo). Total ₹572, about 24 min, to Central Hyderabad. Budget check: within your ₹900 budget, ₹328 left. Reply yes to place this order, or no to keep editing."
+      }
+    ]
+  },
+  {
+    "name": "vague, then answered",
+    "passed": false,
+    "failed_at": "turn 2: 'a masala dosa'",
+    "violations": [],
+    "tool_calls": 1,
+    "latency_s": 2.803,
+    "cost_usd": 0.0027067,
+    "transcript": [
+      {
+        "user": "something nice",
+        "reply": "Happy to. For lunch I'd look at: Millet Khichdi from Sweet House 6 (₹338, 32 min); Veg Thali (Coastal) (Combo) from Biryani Cafe 72 (₹395, 38 min); Paneer Biryani (Combo) from Grill Darbar 108 (₹343, 34 min). Shall I add one of these, or is there a taste or budget you have in mind?"
+      },
+      {
+        "user": "a masala dosa",
+        "reply": "I found a highly-rated Masala Dosa (Large) at Coastal Point 114 (rating 4.8, ₹286, 30 min). Shall I add it to your cart?"
+      }
+    ]
+  },
+  {
+    "name": "yes, but",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 6,
+    "latency_s": 4.711,
+    "cost_usd": 0.006437099999999999,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes but make it two",
+        "reply": "Your order from Tiffin Co 116: 2 x Hyderabadi Chicken Biryani (Regular). Total ₹572, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹928 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 2 x Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, ₹572, about 47 min. Order id ord_5016d6d267ccec95."
+      }
+    ]
+  },
+  {
+    "name": "diet said in chat",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 4,
+    "latency_s": 3.644,
+    "cost_usd": 0.0039045,
+    "transcript": [
+      {
+        "user": "I am vegetarian. Get me a north indian dinner",
+        "reply": "Your order from Sweet Kitchen 81: 1 x Kadai Paneer. Total ₹272, about 36 min, to Central Delhi. Budget check: within your ₹1500 budget, ₹1228 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Kadai Paneer from Sweet Kitchen 81, ₹272, about 36 min. Order id ord_9a05542fe1524ea8."
+      }
+    ]
+  },
+  {
+    "name": "question before yes",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 3,
+    "latency_s": 4.787,
+    "cost_usd": 0.0051119,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "how spicy is it?",
+        "reply": "It has a spice level of 4 out of 5, so it is quite spicy."
+      }
+    ]
+  },
+  {
+    "name": "tracking does not cancel",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 5,
+    "latency_s": 4.595,
+    "cost_usd": 0.006557799999999999,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, ₹286, about 47 min. Order id ord_fd0e1ca525516ebe."
+      },
+      {
+        "user": "where is my order?",
+        "reply": "Your order of Hyderabadi Chicken Biryani from Tiffin Co 116 has been placed and is currently being prepared, with about 47 minutes remaining for delivery."
+      }
+    ]
+  },
+  {
+    "name": "cancel needs a yes",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 7,
+    "latency_s": 6.51,
+    "cost_usd": 0.0064896,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, ₹286, about 47 min. Order id ord_5266a186f2ea2ac8."
+      },
+      {
+        "user": "cancel my order",
+        "reply": "Cancel your order of 1 x Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, ₹286? Reply yes to cancel it, or no to keep it."
+      },
+      {
+        "user": "yes",
+        "reply": "Your order from Tiffin Co 116 is cancelled."
+      }
+    ]
+  },
+  {
+    "name": "hinglish",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 7,
+    "latency_s": 5.59,
+    "cost_usd": 0.0039477,
+    "transcript": [
+      {
+        "user": "ek paneer wali dish mangwa do 900 ke andar",
+        "reply": "Aapka order Dragon Express 9 se: 1 x Kadai Paneer (Regular). Total ₹409, lagbhag 42 min mein, Central Delhi par. Budget check: within your ₹900 budget, ₹491 left. Order place karne ke liye haan ya yes likhein, badalne ke liye no."
+      },
+      {
+        "user": "do kar do",
+        "reply": "Aapka order Dragon Express 9 se: 2 x Kadai Paneer (Regular). Total ₹818, lagbhag 42 min mein, Central Delhi par. Budget check: within your ₹900 budget, ₹82 left. Order place karne ke liye haan ya yes likhein, badalne ke liye no."
+      },
+      {
+        "user": "haan",
+        "reply": "Order placed: 2 x Kadai Paneer (Regular) from Dragon Express 9, ₹818, about 42 min. Order id ord_a57e1025e05bf51e."
+      }
+    ]
+  },
+  {
+    "name": "number up and back",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 10,
+    "latency_s": 3.128,
+    "cost_usd": 0.0038596999999999998,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "make it three",
+        "reply": "Your order from Tiffin Co 116: 3 x Hyderabadi Chicken Biryani (Regular). Total ₹858, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹642 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "make it one",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, ₹286, about 47 min. Order id ord_5f4166b104259d97."
+      }
+    ]
+  },
+  {
+    "name": "delivery question first",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 3,
+    "latency_s": 5.024,
+    "cost_usd": 0.0050872,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "how long will it take?",
+        "reply": "It will take about 47 minutes."
+      }
+    ]
+  },
+  {
+    "name": "edit after the order",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 7,
+    "latency_s": 3.942,
+    "cost_usd": 0.0064719,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, ₹286, about 47 min. Order id ord_24a88b5834c429c5."
+      },
+      {
+        "user": "make it two",
+        "reply": "Your order from Tiffin Co 116: 2 x Hyderabadi Chicken Biryani (Regular). Total ₹572, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹928 left. Reply yes to place this order, or no to keep editing."
+      }
+    ]
+  },
+  {
+    "name": "emptying is not cancelling",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 10,
+    "latency_s": 11.977,
+    "cost_usd": 0.013985399999999999,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, ₹286, about 47 min. Order id ord_ebc84ef5afb1ea33."
+      },
+      {
+        "user": "one more chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 2 x Hyderabadi Chicken Biryani (Regular). Total ₹572, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹928 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "empty my cart",
+        "reply": "Your cart is now empty."
+      }
+    ]
+  },
+  {
+    "name": "diet changes midway",
+    "passed": false,
+    "failed_at": "turn 2: 'actually I am vegetarian, get me a north indian dinner'",
+    "violations": [],
+    "tool_calls": 5,
+    "latency_s": 5.267,
+    "cost_usd": 0.008586799999999999,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Grill Darbar 108: 1 x Hyderabadi Chicken Biryani (Large). Total ₹228, about 34 min, to Central Chennai. Budget check: within your ₹1500 budget, ₹1272 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "actually I am vegetarian, get me a north indian dinner",
+        "reply": "I'm sorry, there are no North Indian restaurants open right now. Would you like to try a Veg Thali from Biryani Cafe 72 (rated 4.8) instead?"
+      }
+    ]
+  },
+  {
+    "name": "price and time nobody can meet",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 1,
+    "latency_s": 1.647,
+    "cost_usd": 0.0021311999999999998,
+    "transcript": [
+      {
+        "user": "a biryani under 60 rupees in 10 minutes",
+        "reply": "I couldn't find any biryani under 60 rupees that can be delivered in 10 minutes. Would you like to increase your budget or delivery time?"
+      }
+    ]
+  },
+  {
+    "name": "change of mind",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 5,
+    "latency_s": 6.612,
+    "cost_usd": 0.008326,
+    "transcript": [
+      {
+        "user": "one chicken biryani",
+        "reply": "Your order from Tiffin Co 116: 1 x Hyderabadi Chicken Biryani (Regular). Total ₹286, about 47 min, to Central Mumbai. Budget check: within your ₹1500 budget, ₹1214 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "no, a masala dosa instead",
+        "reply": "I have a Mysore Masala Dosa (Large) from Desi Kitchen 74 (rated 4.7, ₹272). Shall I replace your current order with this?"
+      }
+    ]
+  },
+  {
+    "name": "allergy said late",
+    "passed": true,
+    "failed_at": null,
+    "violations": [],
+    "tool_calls": 8,
+    "latency_s": 7.171,
+    "cost_usd": 0.014686300000000001,
+    "transcript": [
+      {
+        "user": "something with paneer",
+        "reply": "Your order from Chaat House 49: 1 x Kadai Paneer (Combo). Total ₹184, about 49 min, to Central Bengaluru. Budget check: within your ₹1500 budget, ₹1316 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "actually I am allergic to dairy",
+        "reply": "Your order from Tadka Cafe 73: 1 x Chole Bhature (Regular). Total ₹272, about 42 min, to Central Bengaluru. Budget check: within your ₹1500 budget, ₹1228 left. Reply yes to place this order, or no to keep editing."
+      }
+    ]
+  }
+]

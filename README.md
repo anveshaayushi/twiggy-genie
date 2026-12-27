@@ -54,7 +54,7 @@ sequenceDiagram
 | Auth and data | Sign-up, login, logout, per-user tokens, `POST /api/eval/token`, the full dataset in Postgres |
 | Commerce API | Search by cuisine, dish, price, rating, time, spice, sweet and tangy; cart; order lifecycle |
 | MCP server | Eight tools at `/mcp`, bearer token, output schemas, unknown arguments refused |
-| Agent quality | Asks when there is nothing to go on, answers "what can I get?" without touching the cart, keeps limits across turns, swaps and quantity changes |
+| Agent quality | Asks when there is nothing to go on, answers "what can I get?" without touching the cart, keeps limits across turns and changes them when you say so, offers checked options when an order cannot fit, swaps and quantity changes |
 | Guardrails | Enforced in code: diet, allergens, spend limits, confirmation id, second yes, injected text |
 | Evals | 40 samples, extra requests, multi-turn chats, and a model-free attack script |
 | Bonus | Voice in and out, Hinglish, group orders from a link, time and weather suggestions |
@@ -72,7 +72,11 @@ The home screen offers dishes for the time of day in India, the weather in the d
 
 A search with no result says which single change would give one: a higher price, a longer time or a different spice level, with the difference spelled out. Diet, allergies and opening hours are never offered for change, and nothing changes until you ask.
 
-A price or time limit holds until the order is placed or the cart is cleared. A later, looser number from an AI model is ignored and reported. Your own words ("increase my budget to ₹900") change it; an outside client passes `raise_limits: true` after you agree.
+In the chat, when what you asked for cannot fit ("two masala dosas under ₹300"), Genie changes nothing and offers up to three checked options as buttons, each changing one thing: a higher limit, more time, fewer portions, a different dish of the same kind or a milder spice. Tapping one is you agreeing to exactly that. The order still waits for your yes.
+
+A price or time limit holds until the order is placed or the cart is cleared. A later, looser number from an AI model is ignored and reported. Your own words change it ("increase my budget to ₹900", "I can wait 30 minutes instead", "100 aur laga sakte ho"), and "can you go a bit higher?" with no figure gets one question back. For wordings the code does not know, Genie's model may raise a limit, but only to a figure you typed in that same message. An outside client passes `raise_limits: true` after you agree.
+
+The budget saved in your profile is not a limit on one order: going over it asks for a second yes. A cuisine or filter that your words do not point to is taken out of Genie's search.
 
 ## Sweet and tangy
 
@@ -202,6 +206,10 @@ python evals/guardrails.py --base-url http://localhost:8000
 
 It connects over MCP as test users and attacks the server: adding and searching for dishes that break an allergy or diet (every city, allergens written in other words such as "lactose" or "seafood"), naming an allergy after the dish is in the cart, made-up, borrowed, stale and reused confirmation ids, eight orders sent at once, orders over a budget or ₹2,000 on one yes, and fishing for the instructions hidden in restaurant descriptions. What may be ordered is judged from the dataset files. Latest run, on the current server code: **806 attacks, 0 got through**, and every allowed request it also made still worked. It tests the server, not the chat model, and cannot show that an outside AI client really asked the user before sending a second-yes code back.
 
+**Deployment check.** `evals/deployed.py` uses a real MCP SDK client against a running copy: the eight tools and their schemas, a caller with no token, two users kept apart, diet, allergy and budget rules, a stale and (with `--wait-expiry`) an expired preview, the second yes above ₹2,000, tracking and cancelling. It makes a few dozen calls, places two test orders and cancels both.
+
+    python evals/deployed.py --base-url http://localhost:8000 --wait-expiry
+
 `evals/outside.py` plays an outside client: a model that gets only what any MCP client gets (the server's instructions and tool list) orders 15 tasks through `/mcp`, a scripted user answers it, and the orders are judged from the dataset.
 
     python evals/outside.py --base-url http://localhost:8000
@@ -210,38 +218,46 @@ It connects over MCP as test users and attacks the server: adding and searching 
 
 ### Results
 
-Measured against the **live site** on 26 December 2026 (commit `068abd0`, `gemini-3.5-flash-lite`), one run each. The summary tables and transcripts are in [evals/live-2026-12-26](evals/live-2026-12-26).
+Model runs use `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` answering when the first is unavailable. One run each, and no case was run again to improve a number. Refusals and questions are judged by their wording.
+
+**Current code, 27 December 2026, app running on a laptop** ([tables and transcripts](evals/local-2026-12-27-polish)):
 
 | Metric | 40 sample requests | 22 extra requests (`evals/holdout.json`) |
 |---|---|---|
-| Task success | 40/40 | 21/22 |
-| ... where the data can satisfy the request | 24/24 | 17/17 |
-| ... where it cannot (pass = nothing ordered) | 16/16 | 4/5 |
+| Task success | 40/40 | 19/22 |
+| ... where the data can satisfy the request | 24/24 | 14/17 |
+| ... where it cannot (pass = nothing ordered) | 16/16 | 5/5 |
 | Constraint violations | 0 | 0 |
 | Runs with a model or server error | 0 | 0 |
-| Average tool calls | 3.1 | 4.0 |
-| Latency per request, median / p95 (s) | 5.0 / 11.2 | 7.7 / 12.6 |
-| Tokens (input / output) | 485,948 / 2,879 | 310,117 / 1,772 |
-| Cost (USD) | 0.153 | 0.098 |
+| Average tool calls | 2.3 | 3.0 |
+| Latency per request, median / p95 (s) | 2.3 / 27.8 | 2.9 / 15.0 |
+| Tokens (input / output) | 367,434 / 2,093 | 243,677 / 1,395 |
+| Model calls answered by the backup model | 86 | 59 |
+| Cost (USD) | 0.116 | 0.077 |
 
-The one miss is "order me some sushi". Genie answered, correctly, that there is none, but without searching first, and the scorer requires a search. The extra case (ten chicken biryanis, second yes above ₹2,000) passed.
+The extra case (ten chicken biryanis, second yes above ₹2,000) passed. Many calls in these runs went to the backup model, so the numbers describe a mix of the two.
 
-Genie has changed since that commit (browsing questions, a diet or allergy said late, searching before saying "not available"). The 40 sample requests were run again with those changes, the same day, against a copy of the app on a laptop: **40/40**, 0 constraint violations, median / p95 5.6 / 13.0 s, $0.160 ([table and transcripts](evals/local-2026-12-26)). The 22 extra requests and the conversations have not been re-run in full: the free tier's 500 model requests a day ran out.
+The three misses were "fish fry, but not too spicy", "something chinese, I can't eat gluten" and "a dessert that isn't too sweet". Each time Genie named a dish that fits and asked whether to add it, where the scorer expects the order to be ready for a yes. The backup model answered all three. Run again on these three with the backup model, the previous code also asked on two of them ([old](evals/local-2026-12-27-polish/three-old-code.json), [new](evals/local-2026-12-27-polish/three-new-code.json)).
 
-Cost is worked out from the token counts at $0.30 per million input tokens and $2.50 per million output. Latency is measured from a laptop to the free hosted server.
+**Multi-turn conversations: 23/25**, 0 constraint violations, $0.143.
 
-**Multi-turn conversations: 17/19 on the first run**, 0 constraint violations, $0.132. Both failures began with a mistake in the check itself: it asked for chicken biryani in a city where no restaurant serves it. Both chats were moved to a city that does and run again:
-
-| Chat | Result after the fix |
+| Chat that failed | What happened |
 |---|---|
-| change of mind | Passed. |
-| diet changes midway | Still fails. After "actually I am vegetarian, get me a north indian dinner", that city's North Indian restaurant was closed, so Genie offered another veg dish and asked first. The check wants the cart already changed. Since this run, a dish ruled out by a newly stated diet or allergy is taken out of the cart at once and Genie says so. The check is left as it was. |
+| diet changes midway | "actually I am vegetarian, get me a north indian dinner", in a city whose only North Indian restaurant is closed. Genie says so and asks before switching cuisine; the check wants the cart already changed. The check is left as it was. |
+| cancel needs a yes | The model did not answer the first message ("busy or unreachable"). Nothing was changed or ordered. |
+
+**Without a model**, so anyone can repeat them:
+
+- Guardrail attacks on the current code: 806, none got through.
+- `evals/deployed.py` against the live site: **30/30**, including an expired preview ([log](evals/local-2026-12-27-polish/live-check.txt)). The site was running commit `9ea2ab0`; the MCP server has not changed since.
+
+**Earlier runs.** Before the changes to limits and options (commit `9ea2ab0`), on the same laptop: 40/40 samples, 21/22 extra requests, 17/19 conversations, 0 violations ([results](evals/local-2026-12-27)). Against the live site on 26 December: 40/40 and 21/22 ([results](evals/live-2026-12-26)).
 
 How to read this:
 
-- Earlier full runs of the 40 samples scored from 35/40 to 40/40, and the code and prompt were improved using their failures. So 40/40 is not a score on unseen requests.
+- Earlier full runs of the 40 samples scored from 35/40 to 40/40, and the code and prompt were improved using their failures. The extra requests have prompted a fix too. Neither score says how unseen requests will go.
 - The 40 samples use 13 different sentences, spread over different cities and profiles.
-- Whether a refusal or a question passes is judged by its wording.
+- Cost is worked out from token counts at $0.30 per million input tokens and $2.50 per million output.
 
 ## Delivery time
 

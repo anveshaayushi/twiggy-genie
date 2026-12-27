@@ -45,6 +45,12 @@ Genie acts when it has something to search with, and states what it assumed. It 
 
 A budget or time limit is saved on the cart. A later tool call with a bigger number does not loosen it: a model that "fixes" a refusal by passing a larger cap would otherwise spend the user's money. The raise has to come from the user's own words (Genie reads them in code) or, for an outside client, from `raise_limits: true`, which is optional so older calls still work.
 
+Reading those words in code cannot cover every phrasing: on a set of 30 wordings written after the patterns and run once, the code alone read 19. So there is one narrow second path (`read_by_model` in `app/agent/grounding.py`): the model's larger figure is accepted only if the user typed that figure in the latest message, the message is not a refusal or a question, and the number is not part of an address, a time of day or another unit. Text from a restaurant, a tool or an earlier turn can never raise a limit.
+
+The model's own habits are corrected before a search runs: an old cap it repeats after the user changed it is dropped, and so is a cuisine that nothing the user said points to. When a search finds nothing, it is run once more without filters the user never asked for. Diet, allergies, a sweet limit and stated caps are never dropped.
+
+Options for an order that cannot fit (`app/agent/options.py`) are worked out by code from the database, each changing one thing. Picking one is applied without a model call and goes through the same `add_to_cart` checks as any other add.
+
 ## Suggestions without a model
 
 `app/services/recommend.py` scores every dish that passes the hard rules by rating, delivery time, meal time, weather and the user's past orders. It is deterministic, costs nothing, and cannot suggest something unsafe because the filter runs first. No embeddings or vector store: with one user's few orders, counting is enough and can be explained. The weather call is made outside any database session, with a short timeout, and any failure means "unknown". On the free host it did fail after deployment, so the home page now falls back to asking from the browser. The server accepts that reading only when its own failed, checks its range, and uses it for that one user's ordering of suggestions.
@@ -92,6 +98,7 @@ Each request opens its database session inside the function that uses it, and re
 
 ## Known limits
 
+- The server cannot know whether a reply reached the screen. If the connection drops just as a preview is sent, a "yes" typed next still answers that preview.
 - One process: the chat lock, the chat limits and the eval-token rate limit are in memory, so a restart resets the counts.
 - Tables are created on start; there are no migrations.
 - Friends in a group order are not signed in. Anyone the link is forwarded to can join until the host places or cancels it; the host sees every name and can remove one. A friend's allergies are only what they enter on joining.

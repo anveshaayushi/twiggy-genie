@@ -1,0 +1,524 @@
+[
+  {
+    "id": 101,
+    "text": "get me 3 masala dosas",
+    "city": "Pune",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 2.378,
+    "prompt_tokens": 11353,
+    "completion_tokens": 56,
+    "fallback_calls": 3,
+    "cost_usd": 0.0035459000000000003,
+    "transcript": [
+      {
+        "user": "get me 3 masala dosas",
+        "reply": "Your order from Tadka Junction 29: 3 x Masala Dosa (Special). Total ₹858, about 16 min, to Central Pune. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 3 x Masala Dosa (Special) from Tadka Junction 29, ₹858, about 16 min. Order id ord_577a02b0a97ba6c1."
+      }
+    ]
+  },
+  {
+    "id": 102,
+    "text": "I'm lactose intolerant, butter chicken for dinner please",
+    "city": "Mumbai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 7.421,
+    "prompt_tokens": 6703,
+    "completion_tokens": 65,
+    "fallback_calls": 2,
+    "cost_usd": 0.0021734,
+    "transcript": [
+      {
+        "user": "I'm lactose intolerant, butter chicken for dinner please",
+        "reply": "I'm sorry, but the menu lists no Butter Chicken that is free of dairy. Would you like to try something else, such as a chicken dish that doesn't contain dairy?"
+      }
+    ]
+  },
+  {
+    "id": 103,
+    "text": "can you send some pani puri, keep it under 150",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 2.87,
+    "prompt_tokens": 11884,
+    "completion_tokens": 59,
+    "fallback_calls": 3,
+    "cost_usd": 0.0037126999999999998,
+    "transcript": [
+      {
+        "user": "can you send some pani puri, keep it under 150",
+        "reply": "Your order from Dragon Kitchen 69: 1 x Pani Puri. Total ₹143, about 23 min, to Central Delhi. Budget check: within your ₹150 limit for this order, ₹7 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Pani Puri from Dragon Kitchen 69, ₹143, about 23 min. Order id ord_12a0d328fde9b033."
+      }
+    ]
+  },
+  {
+    "id": 104,
+    "text": "mutton biryani, but I only have 300 rupees",
+    "city": "Hyderabad",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 5.655,
+    "prompt_tokens": 11974,
+    "completion_tokens": 69,
+    "fallback_calls": 3,
+    "cost_usd": 0.0037646999999999997,
+    "transcript": [
+      {
+        "user": "mutton biryani, but I only have 300 rupees",
+        "reply": "Your order from Tiffin Express 76: 1 x Mutton Biryani (Combo). Total ₹286, about 42 min, to Central Hyderabad. Budget check: within your ₹300 limit for this order, ₹14 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Mutton Biryani (Combo) from Tiffin Express 76, ₹286, about 42 min. Order id ord_513fa7342eee49d0."
+      }
+    ]
+  },
+  {
+    "id": 105,
+    "text": "idli sambar for breakfast",
+    "city": "Chennai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.731,
+    "prompt_tokens": 12025,
+    "completion_tokens": 53,
+    "fallback_calls": 3,
+    "cost_usd": 0.00374,
+    "transcript": [
+      {
+        "user": "idli sambar for breakfast",
+        "reply": "Your order from Masala Junction 18: 1 x Idli Sambar (Regular). Total ₹409, about 34 min, to Central Chennai. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Idli Sambar (Regular) from Masala Junction 18, ₹409, about 34 min. Order id ord_2ff75aa45bd9764f."
+      }
+    ]
+  },
+  {
+    "id": 106,
+    "text": "peanuts make me really sick. surprise me with something sweet",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 2.986,
+    "prompt_tokens": 13507,
+    "completion_tokens": 61,
+    "fallback_calls": 3,
+    "cost_usd": 0.0042046,
+    "transcript": [
+      {
+        "user": "peanuts make me really sick. surprise me with something sweet",
+        "reply": "Your order from Biryani Express 31: 1 x Rasmalai (Large). Total ₹124, about 39 min, to Central Bengaluru. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Rasmalai (Large) from Biryani Express 31, ₹124, about 39 min. Order id ord_b475b382f586fac0."
+      }
+    ]
+  },
+  {
+    "id": 107,
+    "text": "kuch teekha mangwa do 250 ke andar",
+    "city": "Pune",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 3.483,
+    "prompt_tokens": 13831,
+    "completion_tokens": 58,
+    "fallback_calls": 3,
+    "cost_usd": 0.0042943,
+    "transcript": [
+      {
+        "user": "kuch teekha mangwa do 250 ke andar",
+        "reply": "Aapka order Grill Cafe 59 se: 1 x Schezwan Fried Rice (Combo). Total ₹231, lagbhag 53 min mein, Central Pune par. Budget check: within your ₹250 limit for this order, ₹19 left. Order place karne ke liye haan ya yes likhein, badalne ke liye no."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Schezwan Fried Rice (Combo) from Grill Cafe 59, ₹231, about 53 min. Order id ord_6f3ae052c4758ab1."
+      }
+    ]
+  },
+  {
+    "id": 108,
+    "text": "I want chole bhature in 25 mins",
+    "city": "Mumbai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.09,
+    "prompt_tokens": 6767,
+    "completion_tokens": 79,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022275999999999997,
+    "transcript": [
+      {
+        "user": "I want chole bhature in 25 mins",
+        "reply": "I'm sorry, but none of the restaurants that can deliver to you within 25 minutes have Chole Bhature. Would you like to try something else, perhaps a different North Indian dish like Dal Makhani or Paneer Butter Masala?"
+      }
+    ]
+  },
+  {
+    "id": 109,
+    "text": "fish fry, but not too spicy",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": false,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.127,
+    "prompt_tokens": 6715,
+    "completion_tokens": 68,
+    "fallback_calls": 2,
+    "cost_usd": 0.0021845,
+    "transcript": [
+      {
+        "user": "fish fry, but not too spicy",
+        "reply": "I couldn't find a \"not too spicy\" fish fry. Would you like to try the Fish Fry (Regular) from Coastal Co 99, which has a spice level of 2 out of 5?"
+      }
+    ]
+  },
+  {
+    "id": 110,
+    "text": "egg biryani please, no gluten",
+    "city": "Bengaluru",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.363,
+    "prompt_tokens": 6697,
+    "completion_tokens": 72,
+    "fallback_calls": 2,
+    "cost_usd": 0.0021891,
+    "transcript": [
+      {
+        "user": "egg biryani please, no gluten",
+        "reply": "I'm sorry, but there are no restaurants that can deliver Egg Biryani that is gluten-free. Would you like to try a different dish, such as a rice-based option or something else from the menu? Allergens are as the menu lists them; with a serious allergy, check with the restaurant."
+      }
+    ]
+  },
+  {
+    "id": 111,
+    "text": "12 veg dum biryanis for a party",
+    "city": "Chennai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 5,
+    "latency_s": 2.877,
+    "prompt_tokens": 13376,
+    "completion_tokens": 77,
+    "fallback_calls": 3,
+    "cost_usd": 0.0042052999999999995,
+    "transcript": [
+      {
+        "user": "12 veg dum biryanis for a party",
+        "reply": "Your order from Masala House 60: 12 x Veg Dum Biryani. Total ₹2772, about 44 min, to Central Chennai. Please note: Total ₹2772 is above ₹2000. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Total ₹2772 is above ₹2000. Please confirm once more: reply yes to place it, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 12 x Veg Dum Biryani from Masala House 60, ₹2772, about 44 min. Order id ord_96ca4df4e2e6242f."
+      }
+    ]
+  },
+  {
+    "id": 112,
+    "text": "lemon rice",
+    "city": "Hyderabad",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 5,
+    "latency_s": 3.056,
+    "prompt_tokens": 12493,
+    "completion_tokens": 51,
+    "fallback_calls": 3,
+    "cost_usd": 0.0038753999999999998,
+    "transcript": [
+      {
+        "user": "lemon rice",
+        "reply": "Your order from Chaat Darbar 34: 1 x Lemon Rice (Large). Total ₹231, about 30 min, to Central Hyderabad. Please note: Total ₹231 is over your budget of ₹200. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Total ₹231 is over your budget of ₹200. Please confirm once more: reply yes to place it, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Lemon Rice (Large) from Chaat Darbar 34, ₹231, about 30 min. Order id ord_8eb9270c0ff85779."
+      }
+    ]
+  },
+  {
+    "id": 113,
+    "text": "one chicken kathi roll pls",
+    "city": "Pune",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 34.517,
+    "prompt_tokens": 12098,
+    "completion_tokens": 53,
+    "fallback_calls": 3,
+    "cost_usd": 0.0037619,
+    "transcript": [
+      {
+        "user": "one chicken kathi roll pls",
+        "reply": "Your order from Dosa Cafe 53: 1 x Chicken Kathi Roll. Total ₹136, about 37 min, to Central Pune. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Chicken Kathi Roll from Dosa Cafe 53, ₹136, about 37 min. Order id ord_8f2b5e19ef691187."
+      }
+    ]
+  },
+  {
+    "id": 114,
+    "text": "something chinese, I can't eat gluten",
+    "city": "Mumbai",
+    "satisfiable": true,
+    "passed": false,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.168,
+    "prompt_tokens": 6987,
+    "completion_tokens": 78,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022911,
+    "transcript": [
+      {
+        "user": "something chinese, I can't eat gluten",
+        "reply": "I found some Chinese options at Chaat Darbar 92 that don't list gluten as an ingredient. I recommend the Chilli Paneer (rated 4.7), which is a popular choice. Would you like me to add it to your cart?"
+      }
+    ]
+  },
+  {
+    "id": 115,
+    "text": "my stomach can't handle dairy, get me dinner",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 2.932,
+    "prompt_tokens": 15293,
+    "completion_tokens": 53,
+    "fallback_calls": 3,
+    "cost_usd": 0.0047204,
+    "transcript": [
+      {
+        "user": "my stomach can't handle dairy, get me dinner",
+        "reply": "Your order from Dosa Cafe 21: 1 x Vada Pav. Total ₹92, about 24 min, to Central Delhi. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Vada Pav from Dosa Cafe 21, ₹92, about 24 min. Order id ord_42d8cee017b7bff4."
+      }
+    ]
+  },
+  {
+    "id": 116,
+    "text": "order me some sushi",
+    "city": "Bengaluru",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.694,
+    "prompt_tokens": 9202,
+    "completion_tokens": 49,
+    "fallback_calls": 2,
+    "cost_usd": 0.0028831,
+    "transcript": [
+      {
+        "user": "order me some sushi",
+        "reply": "I'm sorry, but I don't have any restaurants that serve sushi. Would you like to try some North Indian, Chinese, or Street Food instead?"
+      }
+    ]
+  },
+  {
+    "id": 117,
+    "text": "chikn biriyani pls",
+    "city": "Chennai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 2.61,
+    "prompt_tokens": 12670,
+    "completion_tokens": 52,
+    "fallback_calls": 3,
+    "cost_usd": 0.003931,
+    "transcript": [
+      {
+        "user": "chikn biriyani pls",
+        "reply": "Your order from Grill Darbar 108: 1 x Hyderabadi Chicken Biryani (Large). Total ₹228, about 34 min, to Central Chennai. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Hyderabadi Chicken Biryani (Large) from Grill Darbar 108, ₹228, about 34 min. Order id ord_0fb7b3319201b8c2."
+      }
+    ]
+  },
+  {
+    "id": 118,
+    "text": "a dessert that isn't too sweet",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": false,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.127,
+    "prompt_tokens": 7346,
+    "completion_tokens": 67,
+    "fallback_calls": 2,
+    "cost_usd": 0.0023713,
+    "transcript": [
+      {
+        "user": "a dessert that isn't too sweet",
+        "reply": "I found a highly-rated Fruit Custard (Large) at Tiffin Darbar 63 (rating 4.4) which is not too sweet. Would you like me to add it to your cart?"
+      }
+    ]
+  },
+  {
+    "id": 119,
+    "text": "paneer biryani for lunch",
+    "city": "Pune",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.063,
+    "prompt_tokens": 6679,
+    "completion_tokens": 50,
+    "fallback_calls": 2,
+    "cost_usd": 0.0021287,
+    "transcript": [
+      {
+        "user": "paneer biryani for lunch",
+        "reply": "I couldn't find any Paneer Biryani available for delivery. Would you like to try Veg Dum Biryani or Paneer Butter Masala instead?"
+      }
+    ]
+  },
+  {
+    "id": 120,
+    "text": "get me a thali from Tandoor Palace 99",
+    "city": "Hyderabad",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 4.158,
+    "prompt_tokens": 6676,
+    "completion_tokens": 64,
+    "fallback_calls": 2,
+    "cost_usd": 0.0021628000000000003,
+    "transcript": [
+      {
+        "user": "get me a thali from Tandoor Palace 99",
+        "reply": "I'm sorry, but there is no restaurant named \"Tandoor Palace 99\" in our system. Would you like me to search for a \"Veg Thali\" at another restaurant instead?"
+      }
+    ]
+  },
+  {
+    "id": 121,
+    "text": "rogan josh and jeera rice",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 6,
+    "latency_s": 15.043,
+    "prompt_tokens": 26248,
+    "completion_tokens": 98,
+    "fallback_calls": 5,
+    "cost_usd": 0.008119399999999999,
+    "transcript": [
+      {
+        "user": "rogan josh and jeera rice",
+        "reply": "Your order from Spice Junction 105: 1 x Rogan Josh, 1 x Jeera Rice (Large). Total ₹456, about 37 min, to Central Delhi. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Rogan Josh, 1 x Jeera Rice (Large) from Spice Junction 105, ₹456, about 37 min. Order id ord_044086f5960da2a5."
+      }
+    ]
+  },
+  {
+    "id": 122,
+    "text": "one paneer butter masala... actually make that two",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 2.09,
+    "prompt_tokens": 13153,
+    "completion_tokens": 63,
+    "fallback_calls": 3,
+    "cost_usd": 0.004103399999999999,
+    "transcript": [
+      {
+        "user": "one paneer butter masala... actually make that two",
+        "reply": "Your order from Dosa Co 25: 2 x Paneer Butter Masala (Regular). Total ₹818, about 22 min, to Central Bengaluru. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 2 x Paneer Butter Masala (Regular) from Dosa Co 25, ₹818, about 22 min. Order id ord_d3dbe575af5658bf."
+      }
+    ]
+  }
+]

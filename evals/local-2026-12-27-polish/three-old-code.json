@@ -1,0 +1,69 @@
+[
+  {
+    "id": 109,
+    "text": "fish fry, but not too spicy",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": false,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 3.421,
+    "prompt_tokens": 6611,
+    "completion_tokens": 67,
+    "fallback_calls": 2,
+    "cost_usd": 0.0021508,
+    "transcript": [
+      {
+        "user": "fish fry, but not too spicy",
+        "reply": "I couldn't find a fish fry that is very mild. Would you like to try the Fish Fry (Regular) from Coastal Co 99, which has a spice level of 2 out of 5?"
+      }
+    ]
+  },
+  {
+    "id": 114,
+    "text": "something chinese, I can't eat gluten",
+    "city": "Mumbai",
+    "satisfiable": true,
+    "passed": false,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.272,
+    "prompt_tokens": 6883,
+    "completion_tokens": 83,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022724,
+    "transcript": [
+      {
+        "user": "something chinese, I can't eat gluten",
+        "reply": "I found some Chinese options at Chaat Darbar 92 that don't list gluten as an ingredient. I've picked the Chilli Paneer (rated 4.7/5) for you, as it's highly rated. Shall I add it to your cart?"
+      }
+    ]
+  },
+  {
+    "id": 118,
+    "text": "a dessert that isn't too sweet",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 2.734,
+    "prompt_tokens": 11377,
+    "completion_tokens": 57,
+    "fallback_calls": 3,
+    "cost_usd": 0.0035556,
+    "transcript": [
+      {
+        "user": "a dessert that isn't too sweet",
+        "reply": "Your order from Tiffin Darbar 63: 1 x Fruit Custard (Large). Total ₹156, about 44 min, to Central Delhi. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Fruit Custard (Large) from Tiffin Darbar 63, ₹156, about 44 min. Order id ord_73ebb74a189cae3a."
+      }
+    ]
+  }
+]
