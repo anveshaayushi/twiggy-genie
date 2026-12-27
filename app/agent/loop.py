@@ -133,6 +133,7 @@ Call add_to_cart for that dish, then preview_order. Your unsent reply was: """
 # A reply that says something cannot be had. It should come after a search, with a real alternative.
 SAYS_UNAVAILABLE = re.compile(
     r"\b(?:we|twiggy|they)\s+(?:do not|don['\u2019]?t|does not|doesn['\u2019]?t)\s+(?:have|serve|offer)\b"
+    r"|\bi\s+(?:do not|don['\u2019]?t)\s+(?:have|serve|offer)\b(?!\s+(?:access|your|that information|enough))"
     r"|\b(?:not|isn['\u2019]?t|aren['\u2019]?t)\s+(?:available|on\s+(?:the|our|twiggy['\u2019]?s)\s+menus?)\b"
     r"|\bthere(?:['\u2019]s| is| are)\s+no\b(?!\s+(?:need|problem|order|past|extra|delivery|charge|fee))"
     r"|\bno\s+[\w ]{1,25}?\s(?:on|in)\s+(?:the|our|twiggy['\u2019]?s)\s+menus?\b"

@@ -74,3 +74,14 @@ def test_without_a_search_the_question_stands(chat):  # noqa: F811
     chat.model.replies = [Reply(content=MAY_I)]
     events = chat("get me that thing")
     assert chat.model.calls == 1 and not of(events, "preview")
+
+
+def test_not_on_the_menu_is_only_said_after_looking(chat):  # noqa: F811
+    chat.model.replies = [
+        Reply(content="I'm sorry, but I don't have sushi on the menu. Would you like something else?"),
+        Reply(tool_calls=[call("search_restaurants", dish="sushi")]),
+        Reply(content="No restaurant here lists sushi. Shall I find you something Chinese instead?"),
+    ]
+    events = chat("order me some sushi")
+    assert of(events, "retract") and chat.model.calls == 3
+    assert [e["name"] for e in of(events, "tool_call")] == ["search_restaurants"]
