@@ -17,6 +17,7 @@ from sqlalchemy import select
 
 from app import rules
 from app.agent import consent, grounding, limits, options
+from app.agent.act import only_needs_adding
 from app.agent.browse import is_browsing
 from app.agent.named import dish_names, named_dishes, other_place, unknown_place
 from app.agent.vague import is_vague
@@ -123,6 +124,11 @@ SEARCH_FIRST = """
 
 You were about to say something is not available without searching. Call search_restaurants first, then offer the
 closest thing the search shows, or say that nothing fits."""
+
+ADD_IT_NOW = """
+
+You were about to ask whether to add a dish. Do not ask: nothing is ordered until they say yes to the order shown.
+Call add_to_cart for that dish, then preview_order. Your unsent reply was: """
 
 # A reply that says something cannot be had. It should come after a search, with a real alternative.
 SAYS_UNAVAILABLE = re.compile(
@@ -869,6 +875,7 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
     pending, preview, asked = None, None, False
     cancelling = None  # the order the model wants to cancel
     sent_back = False  # it is asked at most once to search before saying "not available"
+    told_to_add = False  # and at most once to add the dish it was asking about
     used: set[str] = set()  # tools that worked this turn
     said = history[_last_user(history)]["content"]
     understood = set(rules.stated_limits(said)) | set(rules.limit_changes(said, caps)[0])
@@ -891,6 +898,14 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
             if not (sent_back or used & {"search_restaurants", "get_menu", "track_order"}) \
                     and SAYS_UNAVAILABLE.search(reply.content or ""):
                 sent_back, prompt = True, prompt + SEARCH_FIRST
+                history.pop()
+                await emit({"type": "retract"})
+                continue
+            found = used & {"search_restaurants", "get_menu"} and empty_search is None
+            if found and not (told_to_add or browsing or preview or blocked or "add_to_cart" in used) \
+                    and only_needs_adding(said, reply.content or "") \
+                    and not (await asyncio.to_thread(_ask_first, token, said))[1]:
+                told_to_add, prompt = True, prompt + ADD_IT_NOW + reply.content
                 history.pop()
                 await emit({"type": "retract"})
                 continue
