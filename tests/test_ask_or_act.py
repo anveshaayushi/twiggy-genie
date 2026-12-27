@@ -5,7 +5,9 @@ from conftest import find_dish
 from test_agent import ScriptedModel, call, chat, of, server  # noqa: F401  (pytest fixtures)
 
 from app.agent.act import only_needs_adding
+from app.agent.browse import is_browsing
 from app.agent.llm import Reply
+from app.agent.vague import is_vague
 
 MAY_I = "The Chilli Paneer at Chaat Darbar is rated 4.7. Shall I add it to your cart?"
 
@@ -85,3 +87,27 @@ def test_not_on_the_menu_is_only_said_after_looking(chat):  # noqa: F811
     events = chat("order me some sushi")
     assert of(events, "retract") and chat.model.calls == 3
     assert [e["name"] for e in of(events, "tool_call")] == ["search_restaurants"]
+
+
+@pytest.mark.parametrize("message, browsing", [
+    ("suggest a good chinese dish, no shellfish", True),
+    ("can you suggest something with paneer", True),
+    ("what do you recommend for dinner?", True),
+    ("kuch chinese suggest karo", True),
+    ("suggest a biryani and order it", False),
+    ("order from Spice House 7, whatever they recommend", False),
+    ("get me whatever you recommend", False),
+    ("something chinese, I can't eat gluten", False),
+])
+def test_asking_for_an_idea_is_not_an_order(message, browsing):
+    assert is_browsing(message) is browsing
+
+
+@pytest.mark.parametrize("message, vague", [
+    ("surprise me", True),
+    ("surprise me with something", True),
+    ("surprise me with something sweet", False),
+    ("clear my cart and surprise me", False),
+])
+def test_surprise_me_alone_gets_a_question(message, vague):
+    assert is_vague(message) is vague

@@ -8,10 +8,10 @@ import re
 
 from app import rules
 
-_ASKS = set("""something anything whatever food order hungry eat recommend suggest recommendation suggestion
+_ASKS = set("""something anything whatever food order hungry eat recommend suggest recommendation surprise suggestion
     kuch khana khaana mangwa mangwao mangao khilao bhook bhookh कुछ खाना भूख""".split())
 _FILLER = set("""a an the me i im am want wanna get some please pls plz for to now just can you u could would will like
-    nice good great tasty yummy delicious best is there whats what any of or and but do de dedo dena bhej bhejo lao
+    nice good great tasty yummy delicious best with is there whats what any of or and but do de dedo dena bhej bhejo lao
     laga lagi lag rahi karo kar mujhe mere liye hai hain thoda sa si bhi yaar bro bhai accha acha achha badhiya badiya
     mast sahi chahiye chaiye hey hi hello genie feeling so really very today tonight my we us
     अच्छा चाहिए मंगवा दो मुझे लगी है""".split())

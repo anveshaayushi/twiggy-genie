@@ -14,7 +14,10 @@ _ASKING = re.compile(
     r"|\bshow me (?:the |some |all )?(?:options|menu|restaurants|places|dishes|what)\b"
     r"|^\s*(?:do (?:you|they) have|is there|are there)\b"
     r"|\bkya(?: kya)? (?:milega|milta|milenge|mil sakta|available|options)\b"
-    r"|\bkaun ?s[aei] (?:restaurant|dish|option)", re.I)
+    r"|\bkaun ?s[aei] (?:restaurant|dish|option)"
+    # Asking for an idea: "suggest a chinese dish", "what do you recommend?"
+    r"|^\s*(?:(?:hey|hi|genie|please|pls|can you|could you|would you)[, ]+)*(?:suggest|recommend)\b"
+    r"|\bwhat (?:do|would|can) you (?:suggest|recommend)\b|\bsuggest (?:karo|kro|kar do|kijiye)\b", re.I)
 
 _TELLING = re.compile(
     r"\b(?:add|send|bring|book|buy) (?:me\b|us\b|a\b|an\b|one\b|two\b|some\b|the\b|it\b|that\b|this\b|\d)"
