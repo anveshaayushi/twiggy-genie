@@ -41,6 +41,10 @@ A group order is its own set of rows beside the cart, so ordering alone did not 
 
 Genie acts when it has something to search with, and states what it assumed. It asks one question when there is no food, cuisine or limit at all, or when "it" could mean more than one thing. This part is prompt guidance; nothing unsafe depends on it.
 
+## No agent framework
+
+Genie's turn is one loop in `app/agent/loop.py`, and its state is two things in PostgreSQL: the chat and the pending confirmation. Moving quantity edits ("make it two") into a LangGraph graph was considered and left out: the same three steps (read the cart, set the quantity, preview) are a short function that also offers options when the new total breaks a limit, so the graph would have added a dependency for one path without changing what the user gets.
+
 ## Limits only tighten
 
 A budget or time limit is saved on the cart. A later tool call with a bigger number does not loosen it: a model that "fixes" a refusal by passing a larger cap would otherwise spend the user's money. The raise has to come from the user's own words (Genie reads them in code) or, for an outside client, from `raise_limits: true`, which is optional so older calls still work.

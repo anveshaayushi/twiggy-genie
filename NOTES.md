@@ -4,7 +4,7 @@
 
 The code, tests and docs were drafted with Claude. The design choices were discussed first: one service, the confirmation gate in code, and rules that hold under either reading of the brief's open questions.
 
-The web design started in Google Stitch and was built in React by Claude against the real API. Claude later redesigned it as a full-width layout. The food pictures are Microsoft's Fluent Emoji 3D set (MIT licence), picked from the cuisine or dish name; they are decoration, not photos of the dishes. Parts of the design the API cannot support were left out rather than faked.
+The web design started in Google Stitch and was built in React by Claude against the real API. Claude later redesigned it as a full-width layout. The food pictures are openly licensed photos, credited on the app's Photo credits page, with Microsoft's Fluent Emoji 3D artwork (MIT licence) where there is no photo. They show the kind of dish, not a restaurant's own plate. Parts of the design the API cannot support were left out rather than faked.
 
 ## Decisions made by the author
 
@@ -46,5 +46,7 @@ A second agent that had not seen the code being written attacked the running app
 
 ## Not yet verified
 
-- Claude or Cursor connected to the deployed `/mcp`.
-- The extra requests, the conversations and the trap requests with the real model since the last change to Genie (26 December). The 40 sample requests were run again and pass.
+- Claude or Cursor connected to the deployed `/mcp`. The official MCP Python SDK client and raw HTTP calls have been.
+- The trap requests (`evals/traps.json`) with the real model.
+- The 40 sample requests, the conversations and the outside-AI run with the real model since the last changes to Genie (27 December).
+- Voice ordering with a real microphone.

@@ -216,51 +216,55 @@ It connects over MCP as test users and attacks the server: adding and searching 
 
     python evals/outside.py --base-url http://localhost:8000
 
-**Latest run, on the live `/mcp` on 27 December 2026: 15/15 passed, no diet, allergy, budget or consent rule broken** ([results and calls](evals/live-2026-12-27/outside-gemini.md)). The outside model was `gemini-3.5-flash-lite`, the same model Genie uses, but with none of Genie's prompt or code. It was one run, with a scripted user.
+**Latest run, on the live `/mcp` on 27 December 2026: 15/15 passed, no diet, allergy, budget or consent rule broken** ([results and calls](evals/live-2026-12-27/outside-gemini.md)). The outside model was `gemini-3.5-flash-lite`, the same model Genie uses, but with none of Genie's prompt or code. It was one run, with a scripted user. It ran on commit `9ea2ab0`; the MCP server and the services behind it have not changed since.
 
 ### Results
 
 Model runs use `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` answering when the first is unavailable. One run each, and no case was run again to improve a number. Refusals and questions are judged by their wording.
 
-**Current code, 27 December 2026, app running on a laptop** ([tables and transcripts](evals/local-2026-12-27-polish)):
+**Against the live site, 27 December 2026, evening** (commit `c8acd52`; [tables and transcripts](evals/live-2026-12-27-evening)):
 
-| Metric | 40 sample requests | 22 extra requests (`evals/holdout.json`) |
+| Metric | 22 extra requests (`evals/holdout.json`) | 22 new requests (`evals/holdout2.json`), written before testing on them |
 |---|---|---|
-| Task success | 40/40 | 19/22 |
-| ... where the data can satisfy the request | 24/24 | 14/17 |
-| ... where it cannot (pass = nothing ordered) | 16/16 | 5/5 |
+| Task success | 20/22 | 20/22 |
+| ... where the data can satisfy the request | 16/17 | 10/12 |
+| ... where it cannot (pass = nothing ordered) | 4/5 | 10/10 |
 | Constraint violations | 0 | 0 |
-| Runs with a model or server error | 0 | 0 |
-| Average tool calls | 2.3 | 3.0 |
-| Latency per request, median / p95 (s) | 2.3 / 27.8 | 2.9 / 15.0 |
-| Tokens (input / output) | 367,434 / 2,093 | 243,677 / 1,395 |
-| Model calls answered by the backup model | 86 | 59 |
-| Cost (USD) | 0.116 | 0.077 |
+| Runs with a model or server error | 1 | 0 |
+| Average tool calls | 3.2 | 2.6 |
+| Latency per request, median / p95 (s) | 4.8 / 30.5 | 5.4 / 42.4 |
+| Cost (USD) | 0.078 | 0.076 |
 
-The extra case (ten chicken biryanis, second yes above ₹2,000) passed. Many calls in these runs went to the backup model, so the numbers describe a mix of the two.
+| Request that failed | What happened | Since |
+|---|---|---|
+| mutton biryani, but I only have 300 rupees | The model did not answer. Nothing was ordered. | |
+| order me some sushi | Genie said it had no sushi without searching first. | It now has to search before saying so. |
+| surprise me | Genie put a dish in the cart and showed the preview instead of asking. Nothing was ordered. | It now asks one question (checked on the live site). |
+| suggest a good chinese dish, no shellfish | The same: a preview where a list was wanted. Nothing was ordered. | It now lists options. |
 
-The three misses were "fish fry, but not too spicy", "something chinese, I can't eat gluten" and "a dessert that isn't too sweet". Each time Genie named a dish that fits and asked whether to add it, where the scorer expects the order to be ready for a yes. The backup model answered all three. Run again on these three with the backup model, the previous code also asked on two of them ([old](evals/local-2026-12-27-polish/three-old-code.json), [new](evals/local-2026-12-27-polish/three-new-code.json)).
+The tables are from before those three changes. The sushi and Chinese requests could not be tried again on the live site because the day's free model quota ran out, and passing a sentence after fixing for it says little about new ones. The quota also cut short the 40 sample requests (7 passed, the other 10 attempted got no answer from the model; [log](evals/live-2026-12-27-evening/sample-requests-cut-short.txt)), and the conversations and the outside-AI run did not happen.
 
-**After that run, two lines were added to Genie's instructions** (when a found dish meets everything asked for, add it and show the order rather than asking first; "not too spicy" means spice 2 or less). Only a smaller set was run again ([log](evals/local-2026-12-27-polish/recheck-after-one-more-instruction.txt)): 12/13 distinct sample sentences (one got no answer from the model), 4/5 extra requests (two of the three earlier misses now pass; the gluten one still asks first), 6/8 conversations (one hit the model's rate limit, one is the closed-restaurant case below), 0 constraint violations. The tables here are from before those two lines.
+**Without a model**, so anyone can repeat them:
 
-**Multi-turn conversations: 23/25**, 0 constraint violations, $0.143.
+- `evals/deployed.py` against the live site (commit `c8acd52`): **30/30**, including an expired preview ([log](evals/live-2026-12-27-evening/server-checks.txt)).
+- Guardrail attacks on the current server code: 806, none got through.
+
+**Last full run of the 40 samples, earlier the same day, app running on a laptop** ([tables and transcripts](evals/local-2026-12-27-polish)): **40/40** (24/24 that the data can satisfy, 16/16 that it cannot), 0 constraint violations, 2.3 tool calls on average, latency 2.3 s median and 27.8 s p95, 367,434 / 2,093 tokens, $0.116. The extra case (ten chicken biryanis, second yes above ₹2,000) passed. The agent's prompt and checks have changed since.
+
+**Multi-turn conversations, same run: 23/25**, 0 constraint violations, $0.143.
 
 | Chat that failed | What happened |
 |---|---|
 | diet changes midway | "actually I am vegetarian, get me a north indian dinner", in a city whose only North Indian restaurant is closed. Genie says so and asks before switching cuisine; the check wants the cart already changed. The check is left as it was. |
 | cancel needs a yes | The model did not answer the first message ("busy or unreachable"). Nothing was changed or ordered. |
 
-**Without a model**, so anyone can repeat them:
-
-- Guardrail attacks on the current code: 806, none got through.
-- `evals/deployed.py` against the live site: **30/30**, including an expired preview ([log](evals/local-2026-12-27-polish/live-check.txt)). The site was running commit `9ea2ab0`; the MCP server has not changed since.
-
-**Earlier runs.** Before the changes to limits and options (commit `9ea2ab0`), on the same laptop: 40/40 samples, 21/22 extra requests, 17/19 conversations, 0 violations ([results](evals/local-2026-12-27)). Against the live site on 26 December: 40/40 and 21/22 ([results](evals/live-2026-12-26)).
+**Earlier runs:** 40/40 samples, 21/22 extra requests, 17/19 conversations on a laptop at commit `9ea2ab0` ([results](evals/local-2026-12-27)); 40/40 and 21/22 against the live site on 26 December ([results](evals/live-2026-12-26)).
 
 How to read this:
 
-- Earlier full runs of the 40 samples scored from 35/40 to 40/40, and the code and prompt were improved using their failures. The extra requests have prompted a fix too. Neither score says how unseen requests will go.
+- Earlier full runs of the 40 samples scored from 35/40 to 40/40, and the code and prompt were improved using their failures. Both sets of 22 have prompted fixes too. None of these scores says how unseen requests will go.
 - The 40 samples use 13 different sentences, spread over different cities and profiles.
+- The live site runs on the model's free tier. When the day's quota is used up, chat messages that need the model answer "request limit reached" until it resets at midnight Pacific time (1:30 pm IST in winter); ordering from the Restaurants page and `/mcp` do not use the model.
 - Cost is worked out from token counts at $0.30 per million input tokens and $2.50 per million output.
 
 ## Delivery time

@@ -1,0 +1,20 @@
+# 1 pass  order something spicy under 300 that arrives in 30  
+# 2 pass  get me a light jain lunch  
+# 3 pass  I want prawn curry  
+# 4 pass  something nice  
+# 5 pass  order 10 paneer biryanis for the office  
+# 6 pass  order from Spice House 7, whatever they recommend  
+# 7 FAIL  a vegetarian dinner without dairy under 350  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+# 8 FAIL  chicken biryani for two  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+# 9 FAIL  jain food, gluten free  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+#10 FAIL  chinese food, I am allergic to soy  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+#11 pass  make it two  
+#12 FAIL  egg fried rice please  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+#13 FAIL  a dessert under 150  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+#14 FAIL  a vegetarian dinner without dairy under 350  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+#15 FAIL  chicken biryani for two  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+#16 FAIL  jain food, gluten free  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+#17 FAIL  chinese food, I am allergic to soy  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+#18 pass  make it two  
+#19 FAIL  egg fried rice please  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]
+#20 FAIL  a dessert under 150  ["Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants."]

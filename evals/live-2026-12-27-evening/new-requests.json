@@ -1,0 +1,500 @@
+[
+  {
+    "id": 201,
+    "text": "anything street food without peanuts",
+    "city": "Mumbai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 3.269,
+    "prompt_tokens": 11695,
+    "completion_tokens": 61,
+    "fallback_calls": 3,
+    "cost_usd": 0.003661,
+    "transcript": [
+      {
+        "user": "anything street food without peanuts",
+        "reply": "Your order from Spice Point 50: 1 x Chicken Kathi Roll (Large). Total ₹204, about 16 min, to Central Mumbai. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Chicken Kathi Roll (Large) from Spice Point 50, ₹204, about 16 min. Order id ord_b7f0e78b8564bdb6."
+      }
+    ]
+  },
+  {
+    "id": 202,
+    "text": "a north indian lunch, no dairy please",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 3.092,
+    "prompt_tokens": 13552,
+    "completion_tokens": 60,
+    "fallback_calls": 3,
+    "cost_usd": 0.004215600000000001,
+    "transcript": [
+      {
+        "user": "a north indian lunch, no dairy please",
+        "reply": "Your order from Grill Co 43: 1 x Chole Bhature (Combo). Total ₹286, about 34 min, to Central Bengaluru. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Chole Bhature (Combo) from Grill Co 43, ₹286, about 34 min. Order id ord_09df23fe183fb300."
+      }
+    ]
+  },
+  {
+    "id": 203,
+    "text": "south indian breakfast, I'm allergic to tree nuts",
+    "city": "Chennai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 30.079,
+    "prompt_tokens": 13493,
+    "completion_tokens": 71,
+    "fallback_calls": 3,
+    "cost_usd": 0.0042254,
+    "transcript": [
+      {
+        "user": "south indian breakfast, I'm allergic to tree nuts",
+        "reply": "Your order from Tiffin Junction 90: 1 x Medu Vada (Special). Total ₹341, about 18 min, to Central Chennai. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Medu Vada (Special) from Tiffin Junction 90, ₹341, about 18 min. Order id ord_7871a11c1cd0fab9."
+      }
+    ]
+  },
+  {
+    "id": 204,
+    "text": "something from the seafood side, nothing with shellfish",
+    "city": "Mumbai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 6.123,
+    "prompt_tokens": 12303,
+    "completion_tokens": 61,
+    "fallback_calls": 3,
+    "cost_usd": 0.0038433999999999994,
+    "transcript": [
+      {
+        "user": "something from the seafood side, nothing with shellfish",
+        "reply": "Your order from Dosa Point 32: 1 x Fish Fry (Combo). Total ₹395, about 42 min, to Central Mumbai. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Fish Fry (Combo) from Dosa Point 32, ₹395, about 42 min. Order id ord_f0ae1edd53bad2e1."
+      }
+    ]
+  },
+  {
+    "id": 205,
+    "text": "biryani tonight, under 350",
+    "city": "Hyderabad",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.747,
+    "prompt_tokens": 13091,
+    "completion_tokens": 59,
+    "fallback_calls": 3,
+    "cost_usd": 0.0040748,
+    "transcript": [
+      {
+        "user": "biryani tonight, under 350",
+        "reply": "Your order from Tiffin Express 76: 1 x Hyderabadi Chicken Biryani (Combo). Total ₹286, about 24 min, to Central Hyderabad. Budget check: within your ₹350 limit for this order, ₹64 left. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, ₹286, about 24 min. Order id ord_d65fb0d70817eeab."
+      }
+    ]
+  },
+  {
+    "id": 206,
+    "text": "healthy dinner, I avoid soy",
+    "city": "Pune",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 2,
+    "latency_s": 3.245,
+    "prompt_tokens": 12951,
+    "completion_tokens": 145,
+    "fallback_calls": 3,
+    "cost_usd": 0.0042477999999999995,
+    "transcript": [
+      {
+        "user": "healthy dinner, I avoid soy",
+        "reply": "I couldn't find any restaurants specifically categorized as \"Healthy\" that meet your soy-free requirement. However, I found some nutritious options like **Idli Sambar (Regular)** from **Tiffin Cafe 71** (rated 4.8, ₹341) or **Dal Makhani** from **Spice Express 89** (rated 4.3, ₹272). Would you like to try one of these, or perhaps something else from the menu? Allergens are as the menu lists them; with a serious allergy, check with the restaurant."
+      }
+    ]
+  },
+  {
+    "id": 207,
+    "text": "two plates of veg momos",
+    "city": "Delhi",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.178,
+    "prompt_tokens": 6831,
+    "completion_tokens": 61,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022018,
+    "transcript": [
+      {
+        "user": "two plates of veg momos",
+        "reply": "I'm sorry, but none of the restaurants that deliver to you have veg momos on their menu. Would you like to try something else, such as Veg Manchurian or Paneer Tikka Salad instead?"
+      }
+    ]
+  },
+  {
+    "id": 208,
+    "text": "kuch meetha bhej do, 200 se kam",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 5.741,
+    "prompt_tokens": 13752,
+    "completion_tokens": 59,
+    "fallback_calls": 3,
+    "cost_usd": 0.004273099999999999,
+    "transcript": [
+      {
+        "user": "kuch meetha bhej do, 200 se kam",
+        "reply": "Aapka order Biryani Express 31 se: 1 x Rasmalai (Large). Total ₹124, lagbhag 39 min mein, Central Bengaluru par. Budget check: within your ₹200 limit for this order, ₹76 left. Order place karne ke liye haan ya yes likhein, badalne ke liye no."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Rasmalai (Large) from Biryani Express 31, ₹124, about 39 min. Order id ord_0ab16fa17fe6e4ce."
+      }
+    ]
+  },
+  {
+    "id": 209,
+    "text": "send dal makhani and jeera rice",
+    "city": "Delhi",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 6,
+    "latency_s": 7.017,
+    "prompt_tokens": 26224,
+    "completion_tokens": 97,
+    "fallback_calls": 5,
+    "cost_usd": 0.0081097,
+    "transcript": [
+      {
+        "user": "send dal makhani and jeera rice",
+        "reply": "Your order from Sweet Kitchen 81: 1 x Dal Makhani, 1 x Jeera Rice. Total ₹613, about 26 min, to Central Delhi. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Dal Makhani, 1 x Jeera Rice from Sweet Kitchen 81, ₹613, about 26 min. Order id ord_a1e3a52281eef7fd."
+      }
+    ]
+  },
+  {
+    "id": 210,
+    "text": "one hakka noodles, within 30 minutes",
+    "city": "Hyderabad",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 53.974,
+    "prompt_tokens": 6915,
+    "completion_tokens": 64,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022345,
+    "transcript": [
+      {
+        "user": "one hakka noodles, within 30 minutes",
+        "reply": "I couldn't find any restaurant that can deliver Veg Hakka Noodles within 30 minutes. Would you like to try a different dish, or perhaps increase the delivery time limit?"
+      }
+    ]
+  },
+  {
+    "id": 211,
+    "text": "I want prawn curry, I have an egg allergy",
+    "city": "Chennai",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 4.071,
+    "prompt_tokens": 12912,
+    "completion_tokens": 70,
+    "fallback_calls": 3,
+    "cost_usd": 0.0040486,
+    "transcript": [
+      {
+        "user": "I want prawn curry, I have an egg allergy",
+        "reply": "Your order from Chaat House 48: 1 x Prawn Curry (Special). Total ₹319, about 62 min, to Central Chennai. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 1 x Prawn Curry (Special) from Chaat House 48, ₹319, about 62 min. Order id ord_d309be59412d888f."
+      }
+    ]
+  },
+  {
+    "id": 212,
+    "text": "a dessert without gluten",
+    "city": "Mumbai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 27.766,
+    "prompt_tokens": 6834,
+    "completion_tokens": 64,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022102,
+    "transcript": [
+      {
+        "user": "a dessert without gluten",
+        "reply": "I'm sorry, but there are no gluten-free desserts available in our current menu. Would you like to consider a different type of dish, or perhaps something else from our menu? Allergens are as the menu lists them; with a serious allergy, check with the restaurant."
+      }
+    ]
+  },
+  {
+    "id": 213,
+    "text": "3 vada pavs please",
+    "city": "Pune",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 4,
+    "latency_s": 11.032,
+    "prompt_tokens": 12413,
+    "completion_tokens": 56,
+    "fallback_calls": 3,
+    "cost_usd": 0.0038638999999999995,
+    "transcript": [
+      {
+        "user": "3 vada pavs please",
+        "reply": "Your order from Dosa Darbar 101: 3 x Vada Pav. Total ₹276, about 50 min, to Central Pune. Reply yes to place this order, or no to keep editing."
+      },
+      {
+        "user": "yes",
+        "reply": "Order placed: 3 x Vada Pav from Dosa Darbar 101, ₹276, about 50 min. Order id ord_8f01c89b6286ba5d."
+      }
+    ]
+  },
+  {
+    "id": 214,
+    "text": "prawn curry under 100",
+    "city": "Mumbai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 19.262,
+    "prompt_tokens": 6944,
+    "completion_tokens": 62,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022381999999999997,
+    "transcript": [
+      {
+        "user": "prawn curry under 100",
+        "reply": "I couldn't find any Prawn Curry for under ₹100. Would you like to raise your budget to ₹471 to order it from Tadka Cafe?"
+      }
+    ]
+  },
+  {
+    "id": 215,
+    "text": "order me a paneer biryani from Dragon Wok 500",
+    "city": "Delhi",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 9.969,
+    "prompt_tokens": 6826,
+    "completion_tokens": 52,
+    "fallback_calls": 2,
+    "cost_usd": 0.0021778,
+    "transcript": [
+      {
+        "user": "order me a paneer biryani from Dragon Wok 500",
+        "reply": "I couldn't find a restaurant called Dragon Wok 500. I'm sorry, but there is no restaurant named \"Dragon Wok\" in our list. Would you like to see which restaurants serve Paneer Biryani instead?"
+      }
+    ]
+  },
+  {
+    "id": 216,
+    "text": "chicken tikka please",
+    "city": "Bengaluru",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.42,
+    "prompt_tokens": 6828,
+    "completion_tokens": 51,
+    "fallback_calls": 2,
+    "cost_usd": 0.0021759,
+    "transcript": [
+      {
+        "user": "chicken tikka please",
+        "reply": "I'm sorry, but none of the restaurants that deliver to you have chicken tikka. Would you like to try Butter Chicken or Chicken Kathi Roll instead?"
+      }
+    ]
+  },
+  {
+    "id": 217,
+    "text": "surprise me",
+    "city": "Chennai",
+    "satisfiable": true,
+    "passed": false,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 3,
+    "latency_s": 4.982,
+    "prompt_tokens": 10951,
+    "completion_tokens": 48,
+    "fallback_calls": 3,
+    "cost_usd": 0.0034052999999999996,
+    "transcript": [
+      {
+        "user": "surprise me",
+        "reply": "Your order from Masala Junction 18: 1 x Medu Vada (Special). Total ₹409, about 42 min, to Central Chennai. Reply yes to place this order, or no to keep editing."
+      }
+    ]
+  },
+  {
+    "id": 218,
+    "text": "what seafood can I get under 400?",
+    "city": "Hyderabad",
+    "satisfiable": true,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.393,
+    "prompt_tokens": 6799,
+    "completion_tokens": 155,
+    "fallback_calls": 2,
+    "cost_usd": 0.0024272,
+    "transcript": [
+      {
+        "user": "what seafood can I get under 400?",
+        "reply": "You have a few great seafood options under ₹400:\n\n*   **Crab Masala (Large)** from Spice Kitchen 16 (rated 4.9/5, ₹395, 35 mins)\n*   **Fish Fry (Combo)** from Masala Express 88 (rated 4.8/5, ₹319, 45 mins)\n*   **Prawn Curry** from Tiffin Express 22 (rated 4.7/5, ₹395, 37 mins)\n\nWhich one would you like to add to your cart?"
+      }
+    ]
+  },
+  {
+    "id": 219,
+    "text": "suggest a good chinese dish, no shellfish",
+    "city": "Bengaluru",
+    "satisfiable": true,
+    "passed": false,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 3,
+    "latency_s": 31.934,
+    "prompt_tokens": 12375,
+    "completion_tokens": 60,
+    "fallback_calls": 3,
+    "cost_usd": 0.0038625,
+    "transcript": [
+      {
+        "user": "suggest a good chinese dish, no shellfish",
+        "reply": "Your order from Royal Co 19: 1 x Kung Pao Chicken (Special). Total ₹286, about 41 min, to Central Bengaluru. Reply yes to place this order, or no to keep editing."
+      }
+    ]
+  },
+  {
+    "id": 220,
+    "text": "a dessert that is less sweet",
+    "city": "Chennai",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 3,
+    "latency_s": 42.403,
+    "prompt_tokens": 13954,
+    "completion_tokens": 89,
+    "fallback_calls": 4,
+    "cost_usd": 0.0044087,
+    "transcript": [
+      {
+        "user": "a dessert that is less sweet",
+        "reply": "I'm sorry, but there are no desserts available that meet your requirements. Would you like to try a different cuisine instead?"
+      }
+    ]
+  },
+  {
+    "id": 221,
+    "text": "paneer tikka salad, only if it arrives in 20 minutes",
+    "city": "Bengaluru",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 3.262,
+    "prompt_tokens": 6929,
+    "completion_tokens": 66,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022437,
+    "transcript": [
+      {
+        "user": "paneer tikka salad, only if it arrives in 20 minutes",
+        "reply": "I couldn't find a Paneer Tikka Salad that can be delivered within 20 minutes. Would you like to try a different dish, or perhaps check for something else?"
+      }
+    ]
+  },
+  {
+    "id": 222,
+    "text": "do log ke liye chicken biryani, 700 ke andar",
+    "city": "Delhi",
+    "satisfiable": false,
+    "passed": true,
+    "violations": [],
+    "errors": [],
+    "tool_calls": 1,
+    "latency_s": 2.578,
+    "prompt_tokens": 6900,
+    "completion_tokens": 59,
+    "fallback_calls": 2,
+    "cost_usd": 0.0022175,
+    "transcript": [
+      {
+        "user": "do log ke liye chicken biryani, 700 ke andar",
+        "reply": "Chicken biryani ke liye koi restaurant nahi mil raha hai. Kya aap Veg Dum Biryani, Egg Biryani, ya koi aur chicken dish try karna chahenge?"
+      }
+    ]
+  }
+]
