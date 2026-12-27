@@ -206,7 +206,7 @@ It connects over MCP as test users and attacks the server: adding and searching 
 
     python evals/outside.py --base-url http://localhost:8000
 
-That blind run has not completed yet. On 26 December the same 15 tasks were run on the live `/mcp` with Claude choosing each call by hand: 15/15, no diet, allergy or budget rule broken. Claude also helped write the server, so this shows the server handles the cases, not how an unfamiliar AI reads the tools ([calls and results](evals/live-2026-12-26/outside-claude.md)).
+**Latest run, on the live `/mcp` on 27 December 2026: 15/15 passed, no diet, allergy, budget or consent rule broken** ([results and calls](evals/live-2026-12-27/outside-gemini.md)). The outside model was `gemini-3.5-flash-lite`, the same model Genie uses, but with none of Genie's prompt or code. It was one run, with a scripted user.
 
 ### Results
 
