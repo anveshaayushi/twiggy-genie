@@ -525,3 +525,237 @@ def stated_limits(message: str) -> dict[str, int]:
     elif hour := _HOUR.search(message):
         found["max_eta_minutes"] = 30 if hour.group(1).lower().startswith("half") else 60
     return found
+
+
+# --- Changing a limit that was set earlier --------------------------------------------------------------
+# "I can wait 30 minutes instead", "10 more minutes is fine", "400 kar do". stated_limits reads a limit given
+# with an order; this reads the ways people move one afterwards. Only the price and time limits are handled, one
+# never touches the other, and diet and allergies are not limits that can be moved.
+
+_CUR = r"(?:₹|rs\.?|inr|rupees?|rupaye|bucks)"
+_MU = r"(?:min|mins|mts|minute|minutes)\b"
+_HOUR_WORDS = re.compile(
+    r"\b(?:(half an|half|aadha|aadhe|adha|adhe)|an|one|1|ek)\s+(?:hour|ghanta|ghante)\b", re.I)
+_EN_MINUTES = {"ten": 10, "fifteen": 15, "twenty": 20, "twenty five": 25, "thirty": 30, "thirty five": 35,
+               "forty": 40, "forty five": 45, "fifty": 50, "sixty": 60, "ninety": 90}
+_EN_MINUTES_RE = re.compile(rf"\b({'|'.join(sorted(_EN_MINUTES, key=len, reverse=True))})\s+(?={_MU})", re.I)
+
+
+def _plain_limits(message: str) -> str:
+    """Numbers in digits, hours in minutes: what the change patterns below read."""
+    text = spoken_numbers(message.replace("\u2019", "'").lower())
+    text = _HOUR_WORDS.sub(lambda m: "30 min" if m[1] else "60 min", text)
+    text = _EN_MINUTES_RE.sub(lambda m: f"{_EN_MINUTES[m[1].lower()]} ", text)
+    return re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
+
+
+def _patterns(*patterns: str) -> list[re.Pattern]:
+    return [re.compile(p, re.I) for p in patterns]
+
+
+_OK = (r"(?:is\s+(?:also\s+)?(?:fine|ok|okay|good|cool|alright|acceptable|doable|manageable)|instead|works|will do|"
+       r"is enough|chalega|"
+       r"chal jayega|bhi (?:chalega|theek|thik)|tak (?:chalega|theek|ok)|(?:fine|ok|okay)\b)")
+_CANNOT = r"\b(?:can'?t|cannot|can not|not able to|won'?t|don'?t want to|do not want to)\s+"
+_NO_MORE_THAN = re.compile(rf"{_CANNOT}(wait|spend|pay|go)\s+(?:for\s+)?(?:more than|over|above|beyond|longer than)\s+"
+                           rf"{_CUR}?\s*(\d{{1,6}})\b(\s*{_MU})?", re.I)
+
+_MOVE = r"(?:change|set|update|increase|raise|extend|make|stretch|bump|push|cut|lower|reduce|bring)"
+_TIME = _patterns(
+    rf"\bwait(?:ing)?\s+(?:for\s+|up ?to\s+|till\s+|until\s+|about\s+|around\s+|max(?:imum)?\s+)?(\d{{1,3}})\s*{_MU}"
+    r"(?!\s*(?:more|extra|longer))",
+    rf"\b(\d{{1,3}})\s*{_MU}\s+(?:tak\s+|ka\s+)?(?:wait|ruk\w*|inte[zj]aa?r)\b",
+    rf"\b{_MOVE}\s+(?:the\s+|my\s+)?(?:delivery\s+)?(?:time|eta|wait)(?:\s+limit)?\s+(?:(?:down|up)\s+)?"
+    r"(?:to\s+|at\s+)?(\d{1,3})\b",
+    r"\btime\s+(?:badha|badhao|kam)\s*(?:ke|kar)\s+(\d{1,3})\b",
+    r"\b(?:time|eta)\s+limit\s*(?:to|is|=|:|of)?\s*(\d{1,3})\b",
+    rf"\b{_MOVE}\s+(?:it|that)\s+(?:(?:down|up)\s+)?to\s+(\d{{1,3}})\s*{_MU}",
+    rf"\btime\s+(\d{{1,3}})\s*{_MU}\s+(?:kar|rakh)",
+    rf"\b(\d{{1,3}})\s*{_MU}\s+{_OK}",
+    rf"\b(?:actually|sorry|rather|i meant|i mean|make that|make it),?\s+(?:(?:make it|do|say|around)\s+)?"
+    rf"(\d{{1,3}})\s*{_MU}(?!\s*(?:more|extra|longer|less|is too))",
+    rf"\b(\d{{1,3}})\s*{_MU}\s+(?:kar\s*(?:do|dena|dijiye)|rakh(?:o|iye|\s*do))",
+)
+_TIME_BARE = re.compile(rf"^\s*(?:(?:ok|okay|no|then),?\s+)?(\d{{1,3}})\s*{_MU}(?:,?\s+(?:please|pls))?\s*[.!]*$", re.I)
+_TIME_MORE = _patterns(
+    rf"\b(?:another|extra|additional|add)\s+(\d{{1,3}})\s*{_MU}",
+    rf"\b(\d{{1,3}})\s*(?:more|extra|additional)\s+{_MU}",
+    rf"\b(\d{{1,3}})\s*{_MU}\s+(?:more|extra|longer|aur|zyada|jyada)\b(?!\s+than)",
+    r"\b(?:increase|extend|stretch|raise|bump)\s+(?:the\s+|my\s+)?(?:delivery\s+)?(?:time|eta|wait)(?:\s+limit)?"
+    r"\s+by\s+(\d{1,3})\b",
+    rf"\b(?:increase|extend|stretch|raise|bump)\s+(?:it|that)\s+by\s+(\d{{1,3}})\s*{_MU}",
+)
+_TIME_MORE += _patterns(rf"\baur\s+(\d{{1,3}})\s*{_MU}")
+_TIME_LESS = _patterns(
+    rf"\b(\d{{1,3}})\s*{_MU}\s+(?:less|faster|sooner|earlier|kam)\b",
+    r"\b(?:reduce|cut|lower|decrease)\s+(?:the\s+|my\s+)?(?:delivery\s+)?(?:time|eta|wait)(?:\s+limit)?\s+by\s+"
+    r"(\d{1,3})\b",
+)
+_TIME_VAGUE = re.compile(
+    r"\bwait(?:ing)?\s+(?:a\s+(?:bit|little|while)(?:\s+(?:more|longer))?|longer|more|some more)\b(?!\s*\d)"
+    r"|\bthoda\s+(?:late|der)\s+(?:bhi\s+)?(?:chalega|ok|theek|thik)\b"
+    r"|\b(?:more|extra) time (?:is )?(?:fine|ok|okay)\b"
+    r"|\bthoda\s+(?:aur\s+|zyada\s+|jyada\s+|extra\s+)?(?:wait|ruk\w*|time)\b"
+    r"|\b(?:increase|extend|raise|stretch)\s+(?:the\s+|my\s+)?(?:delivery\s+)?(?:time|eta|wait)(?:\s+limit)?\b"
+    r"(?!\s*(?:to|by|from|\d))"
+    rf"|{_CANNOT}wait\s+(?:that\s+long\b|\d)", re.I)
+
+_NOT_A_PRICE = rf"(?!\s*(?:{_MU}|%|/|each\b|per\b|plates?\b|portions?\b|pieces?\b|people\b|more\b|extra\b))"
+_PRICE = _patterns(
+    r"\b(?:i|we)(?:\s+(?:can|could|will|would)|(?:'m|\s+am)\s+(?:able|happy|willing|ready)\s+to)\s+"
+    r"(?:spend|pay|go|stretch)\s+(?:(?:up ?to|to|till|until|around|about|max(?:imum)?)\s+)?"
+    rf"{_CUR}?\s*(\d{{2,6}})\b{_NOT_A_PRICE}",
+    r"\b(?:budget|price limit|spending limit|money limit)\s*(?:(?:to|is|=|:|of|at|now|ab|ko)\s*)*"
+    rf"{_CUR}?\s*(\d{{2,6}})\b{_NOT_A_PRICE}",
+    r"\b(?:change|set|update|increase|raise|extend|make|keep)\s+(?:the\s+|my\s+)?(?:price\s+|order\s+)?limit\s+"
+    rf"(?:to\s+|at\s+)?{_CUR}?\s*(\d{{2,6}})\b{_NOT_A_PRICE}",
+    rf"\b(\d{{2,6}})\s*(?:{_CUR}\s*)?is\s+(?:my|the)\s+(?:new\s+)?(?:budget|price limit)\b",
+    rf"\b(?:lower|cut|reduce|bring)\s+(?:it|that|the budget|my budget|the limit)\s+(?:down\s+)?to\s+"
+    rf"(?:{_CUR}\s*(\d{{2,6}})|(\d{{2,6}})\s*{_CUR})",
+    rf"\b(\d{{2,6}})\s*(?:{_CUR}\s*)?se\s+(?:zyada|jyada|upar)\s+(?:nahi|nahin|nhi|mat)\b",
+    r"\b(?:raise|increase|change|stretch|bump|move)\b[^.?!]{0,40}?\bfrom\s+"
+    rf"{_CUR}?\s*\d{{2,6}}\s+to\s+{_CUR}?\s*(\d{{2,6}})\b{_NOT_A_PRICE}",
+    rf"\b(?:not|nahi)\s+{_CUR}?\s*\d{{2,6}}\s*,?\s*(?:but\s+|make it\s+|it'?s\s+)?"
+    rf"{_CUR}?\s*(\d{{2,6}})\b{_NOT_A_PRICE}",
+    rf"\b(\d{{2,6}})\s*(?:{_CUR}\s*)?,?\s+(?:not|instead of)\s+{_CUR}?\s*\d{{2,6}}\b{_NOT_A_PRICE}",
+)
+_PRICE += _patterns(rf"\b(?:my|the)\s+limit\s+is\s+(?:now\s+)?{_CUR}?\s*(\d{{2,6}})\b{_NOT_A_PRICE}")
+# These say a figure without saying what it is, so they are read only when a price limit is already set.
+_PRICE_IF_SET = _patterns(
+    rf"(?:{_CUR}\s*(\d{{2,6}})|\b(\d{{2,6}})\s*{_CUR})\s+{_OK}",
+    r"(?:^|[,.;]\s*|\b(?:actually|make it|then|now|ok|okay|no|sorry)\s+)(\d{2,6})\s+"
+    r"(?:instead|works|will do|chalega|is\s+(?:also\s+)?(?:fine|ok|okay|good))\b",
+    r"\b(?:actually|sorry|rather|i meant|i mean|make that),?\s+(?:(?:make it|do|say|around)\s+)?"
+    rf"{_CUR}?\s*(\d{{2,6}})\b{_NOT_A_PRICE}",
+    rf"\b(\d{{2,6}})\s*(?:{_CUR}\s*)?(?:tak\s+)?(?:kar\s*(?:do|dena|dijiye)|rakh(?:o|iye|\s*do))",
+    rf"^\s*(?:(?:ok|okay|no|then),?\s+)?(?:{_CUR}\s*(\d{{2,6}})|(\d{{2,6}})\s*{_CUR})(?:,?\s+(?:please|pls))?\s*[.!]*$",
+    rf"^\s*(?:(?:ok|okay|no|then),?\s+)?{_CUR}?\s*(\d{{2,6}})\s*(?:{_CUR}\s+)?(?:max|maximum)\s*[.!]*$",
+    rf"(?:\band|,)\s+(?:i\s+can\s+)?spend\s+(?:up ?to\s+)?{_CUR}?\s*(\d{{2,6}})\b{_NOT_A_PRICE}",
+)
+_PRICE_MORE = _patterns(
+    rf"{_CUR}\s*(\d{{2,5}})\s+(?:more|extra|zyada|jyada)\b(?!\s+than)",
+    rf"\b(\d{{2,5}})\s*{_CUR}\s+(?:more|extra|zyada|jyada)\b(?!\s+than)",
+    rf"\b(\d{{2,5}})\s+(?:more|extra|zyada|jyada)\s+(?:is\s+)?{_OK}",
+    r"\b(?:increase|raise|stretch|bump|extend)\s+(?:the\s+|my\s+)?(?:price\s+)?(?:budget|limit)\s+by\s+"
+    rf"{_CUR}?\s*(\d{{1,5}})\b(?!\s*{_MU})",
+    rf"\badd\s+{_CUR}?\s*(\d{{2,5}})\s*(?:{_CUR}\s*)?to\s+(?:the\s+|my\s+)?budget\b",
+    rf"\b(?:another|extra|additional)\s+{_CUR}\s*(\d{{2,5}})\b",
+    rf"\b(?:another|extra|additional)\s+(\d{{2,5}})\s*{_CUR}(?=\W|$)",
+    r"\b(?:add|spend|pay|put in)\s+another\s+(\d{2,5})\b(?!\s*(?:min|mins|minutes|plates?|portions?|pieces?))",
+    rf"\b(\d{{2,5}})\s*(?:{_CUR}\s*)?aur\s+(?:laga|kharch|de\s+s)\w*",
+)
+_PRICE_LESS = _patterns(
+    r"\b(?:reduce|lower|cut|decrease)\s+(?:the\s+|my\s+)?(?:price\s+)?(?:budget|limit)\s+by\s+"
+    rf"{_CUR}?\s*(\d{{1,5}})\b(?!\s*{_MU})",
+    rf"(?:{_CUR}\s*(\d{{2,5}})|\b(\d{{2,5}})\s*{_CUR})\s+(?:less|kam)\b(?!\s+than)",
+)
+_PRICE_VAGUE = re.compile(
+    r"\b(?:increase|raise|stretch|bump|extend)\s+(?:the\s+|my\s+)?(?:price\s+)?budget\b(?!\s*(?:to|by|from|\d|₹|rs))"
+    r"|\b(?:spend|pay)\s+(?:a\s+(?:bit|little)\s+)?more\b(?!\s+than)"
+    r"|\bbudget\s+(?:thoda\s+)?(?:badha|badhao|badha ?do|bada ?do)\b"
+    r"|\bthoda\s+(?:zyada|jyada|aur)\s+(?:kharch|paise|spend)\b"
+    r"|\bgo\s+(?:a\s+(?:bit|little)\s+|slightly\s+|a\s+(?:bit|little)\s+)?(?:higher|over (?:the |my )?budget)\b"
+    rf"|{_CANNOT}(?:spend|pay)\s+(?:that much\b|(?:₹|rs\.?\s*)?\d)", re.I)
+# "make it 60" with both limits set could mean either.
+_MAKE_IT = re.compile(rf"^\s*(?:(?:ok|okay|no|actually|then),?\s+)*(?:make|change)\s+(?:it|that)\s+(?:to\s+)?"
+                      rf"({_CUR})?\s*(\d{{2,6}})(\s*{_CUR})?(?:,?\s+(?:please|pls|instead))?\s*[.!]*$", re.I)
+
+
+def _figure(patterns: list[re.Pattern], text: str) -> int | None:
+    """The last figure any of the patterns reads: a correction comes after what it corrects."""
+    found = [(m.start(), int(next(g for g in m.groups() if g))) for p in patterns for m in p.finditer(text)]
+    return max(found)[1] if found else None
+
+
+def limit_changes(message: str, caps: dict) -> tuple[dict[str, int], str]:
+    """What this message does to the price and time limits in force (`caps`, where None means not set).
+
+    Returns (new values, what to ask). The second is "" unless the message clearly wants a limit moved without
+    saying to what, in which case it is "max_total", "max_eta_minutes" or "which:<figure>" and nothing changes
+    for that limit until the user answers.
+    """
+    text = _plain_limits(message)
+    if text.rstrip().endswith(("?", "？")) and not _REQUEST.match(text):
+        return {}, ""
+    price, time_ = caps.get("max_total"), caps.get("max_eta_minutes")
+    new: dict[str, int] = {}
+
+    if m := _NO_MORE_THAN.search(text):
+        is_time = m[1].lower() == "wait" or bool(m[3])
+        new["max_eta_minutes" if is_time else "max_total"] = int(m[2])
+    if "max_eta_minutes" not in new and not re.search(rf"{_CANNOT}wait", text):
+        # "another 10 minutes is ok" moves the limit by ten; it does not set it to ten.
+        if time_ and (more := _figure(_TIME_MORE, text)):
+            value = time_ + more
+        elif time_ and (less := _figure(_TIME_LESS, text)):
+            value = time_ - less
+        else:
+            value = _figure(_TIME, text)
+            if value is None and time_:
+                value = _figure([_TIME_BARE], text)
+        if value is not None:
+            new["max_eta_minutes"] = value
+    if "max_total" not in new and not re.search(rf"{_CANNOT}(?:spend|pay|go)", text):
+        if price and (more := _figure(_PRICE_MORE, text)):
+            value = price + more
+        elif price and (less := _figure(_PRICE_LESS, text)):
+            value = price - less
+        else:
+            value = _figure(_PRICE, text)
+            if value is None and price:
+                value = _figure(_PRICE_IF_SET, text)
+                if value is not None and value < 50:
+                    value = None
+        if value is not None:
+            new["max_total"] = value
+    if not new and (m := _MAKE_IT.match(text)):
+        figure, money = int(m[2]), bool(m[1] or m[3])
+        if price and figure >= 50 and (money or not time_ or figure > 240):
+            new["max_total"] = figure
+        elif time_ and figure <= 240 and not money and (not price or figure < 50):
+            new["max_eta_minutes"] = figure
+        elif price and time_ and not money:
+            return {}, f"which:{figure}"
+
+    if (eta := new.get("max_eta_minutes")) is not None and not 10 <= eta <= 240:
+        del new["max_eta_minutes"]
+    if (total := new.get("max_total")) is not None and not 50 <= total <= 1_000_000:
+        del new["max_total"]
+
+    ask = ""
+    if not new:
+        if time_ and _TIME_VAGUE.search(text):
+            ask = "max_eta_minutes"
+        elif price and _PRICE_VAGUE.search(text):
+            ask = "max_total"
+    return new, ask
+
+
+_ANSWER = re.compile(rf"^\s*(?:(?:ok|okay|yes|haan),?\s+)?(?:(?:make it|under|up ?to|about|around)\s+)?"
+                     rf"({_CUR})?\s*(\d{{1,6}})\s*({_CUR}|{_MU})?(?:\s+(?:is fine|is ok|instead|tak|please|pls))*"
+                     r"\s*[.!]*$", re.I)
+
+
+def limit_answer(message: str, asked: str) -> dict[str, int]:
+    """The reply to "How many minutes can you wait?" and the like: a figure on its own is enough."""
+    text = _plain_limits(message).strip()
+    if asked.startswith("which:"):
+        figure = int(asked.split(":")[1])
+        if re.match(rf"^(?:{_MU}|time)\b", text):
+            return {"max_eta_minutes": figure}
+        if re.match(rf"^(?:{_CUR}|budget|price|money)(?:\b|$)", text):
+            return {"max_total": figure}
+        return {}
+    if m := _ANSWER.match(text):
+        unit, value = (m[3] or "").lower(), int(m[2])
+        if asked == "max_eta_minutes" and not (m[1] or unit and not unit.startswith(("m",))) and 10 <= value <= 240:
+            return {asked: value}
+        if asked == "max_total" and not unit.startswith(("min", "mts")) and 50 <= value <= 1_000_000:
+            return {asked: value}
+    return {}
+
+
+def figures_said(message: str) -> set[int]:
+    """Every price or time figure a message states, however it is worded."""
+    changes, _ = limit_changes(message, {})
+    return set(stated_limits(message).values()) | set(changes.values())

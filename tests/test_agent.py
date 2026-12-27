@@ -1,5 +1,6 @@
 """Genie's confirmation gate, over real HTTP and real MCP, with a scripted model."""
 
+import asyncio
 import json
 import socket
 import threading
@@ -64,7 +65,7 @@ def chat(server):
         response = httpx.post(f"{url}/api/chat", json={"message": message}, headers=auth, timeout=30)
         return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
 
-    say.model, say.auth = model, auth
+    say.model, say.auth, say.base = model, auth, url
     say.orders = lambda: httpx.get(f"{url}/api/orders", headers=auth).json()
     return say
 
@@ -186,3 +187,36 @@ def test_running_out_of_steps_ends_with_an_answer_not_a_dead_end(chat):
     events = chat("ten paneer biryanis")
     assert "".join(e["text"] for e in of(events, "token")) == "No paneer biryani here. Try Kadai Paneer?"
     assert chat.model.tools == set() and not of(events, "error") and chat.orders() == []
+
+
+def test_a_model_timeout_is_explained_and_changes_nothing(chat, monkeypatch):
+    async def fail(*_):
+        raise openai.APITimeoutError(request=httpx.Request("POST", "http://model"))
+
+    monkeypatch.setattr(chat.model, "complete", fail)
+    message = of(chat("get me dinner"), "error")[0]["message"]
+    assert "busy or unreachable" in message and not chat.orders()
+    assert not httpx.get(f"{chat.base}/api/cart", headers=chat.auth).json()["items"]
+
+
+def test_closing_the_stream_midway_leaves_the_turn_whole_and_places_nothing(chat, monkeypatch):
+    dish, replies = find_dish(), []
+
+    async def slow(messages, tools, on_text):
+        await asyncio.sleep(0.3)  # long enough for the reader to have gone
+        reply = chat.model.replies.pop(0)
+        replies.append(reply)
+        return reply
+
+    monkeypatch.setattr(chat.model, "complete", slow)
+    chat.model.replies = [Reply(tool_calls=[call("add_to_cart", dish_id=dish.id)]),
+                          Reply(tool_calls=[call("preview_order")])]
+    with httpx.stream("POST", f"{chat.base}/api/chat", json={"message": "get me dinner"}, headers=chat.auth,
+                      timeout=30) as response:
+        assert response.status_code == 200  # and leave without reading a word
+    deadline = time.time() + 10
+    while len(replies) < 2 and time.time() < deadline:
+        time.sleep(0.05)
+    time.sleep(0.5)
+    cart = httpx.get(f"{chat.base}/api/cart", headers=chat.auth).json()
+    assert [i["dish_id"] for i in cart["items"]] == [dish.id] and not chat.orders()

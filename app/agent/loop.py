@@ -16,7 +16,7 @@ from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import select
 
 from app import rules
-from app.agent import consent, limits
+from app.agent import consent, grounding, limits, options
 from app.agent.browse import is_browsing
 from app.agent.named import dish_names, named_dishes, other_place, unknown_place
 from app.agent.vague import is_vague
@@ -66,6 +66,8 @@ How to work:
   "spicy" -> min_spice 4; "for two" -> quantity 2; a cuisine -> cuisine;
   "sweet", "meetha" or "dessert" -> cuisine Desserts; "tangy", "chatpata" or "khatta" -> min_tangy 2;
   "not too sweet" -> max_sweet 2; "not too tangy" -> max_tangy 1.
+- Pass only the filters the user asked for. Never add a cuisine, dish or rating they did not mention.
+- The budget saved in the profile is not a limit on this order: pass max_total only for a figure the user states.
 - sweet_level and tangy_level (0 to 3) are estimates from the dish name, not a sugar measurement: say so if the
   user asks about sugar or health. The server keeps a sweet limit the user states and refuses sweeter dishes.
 - "Hot" next to something sweet means warm, not spicy: do not set min_spice. The menu does not say what is
@@ -173,14 +175,21 @@ def _save(user_id: str, messages: list[dict], pending: dict | None) -> None:
         state.messages, state.pending = messages, pending
 
 
-def _remember(user_id: str, message: str) -> dict[str, int]:
+def _remember(user_id: str, message: str, asked: str = "") -> tuple[dict[str, int], str]:
     """Save the limits the user typed before the model runs, so no later step depends on it passing them on.
 
-    Returns the price, time and sweetness caps now in force. Only the user's own words can raise or drop one.
+    Returns the price, time and sweetness caps now in force, and which limit to ask about when the message wants
+    one moved without saying to what. Only the user's own words can raise or drop one. `asked` is the limit the
+    app's last question was about, so that a bare figure answers it.
     """
     stated = rules.stated_limits(message)
     with session_scope() as db:
         cart = cart_service.lock_cart(db, user_id)
+        changes, ask = rules.limit_changes(message, {"max_total": cart.max_total,
+                                                     "max_eta_minutes": cart.max_eta_minutes})
+        if asked and (answer := rules.limit_answer(message, asked)):
+            changes, ask = changes | answer, ""
+        stated |= changes
         if cart.max_total and "max_total" not in stated:
             if rules.drops_price_cap(message):
                 cart.max_total, cart.version = None, cart.version + 1
@@ -204,7 +213,8 @@ def _remember(user_id: str, message: str) -> dict[str, int]:
         cart_service.apply_constraints(cart, diet=diet, exclude_allergens=rules.stated_allergies(message),
                                        raise_limits=True, **stated)  # their own words can raise their own limit
         caps = {"max_total": cart.max_total, "max_eta_minutes": cart.max_eta_minutes, "max_sweet": cart.max_sweet}
-        return {name: cap for name, cap in caps.items() if cap is not None}
+        ask = "" if ask in stated else ask
+        return {name: cap for name, cap in caps.items() if cap is not None}, ask
 
 
 def _drop_ruled_out(user_id: str, token: str, message: str) -> str:
@@ -410,7 +420,9 @@ def _suggest(token: str, message: str) -> tuple[str, list[dict], str]:
     with session_scope() as db:
         found = recommend(db, user, weather=sky, limit=3)
     picks = [{"dish_id": p.dish.dish_id, "name": p.dish.name, "price": p.dish.price, "eta_minutes": p.dish.eta_minutes,
-              "restaurant_id": p.restaurant_id, "restaurant_name": p.restaurant_name, "reasons": p.reasons}
+              "restaurant_id": p.restaurant_id, "restaurant_name": p.restaurant_name, "reasons": p.reasons,
+              "veg_type": p.dish.veg_type, "spice_level": p.dish.spice_level, "rating": p.dish.rating,
+              "allergens": p.dish.allergens, "cuisine": p.cuisine}  # what a card shows
              for p in found.picks]
     hindi = bool(HINDI.search(message))
     if not picks:
@@ -435,6 +447,14 @@ def _context(waiting: dict) -> str:
                           f"({p['restaurant_id']}), ₹{p['price']}" for n, p in enumerate(picks, 1))
         return ("\n\nThe app has just suggested these, numbered. If the user picks one, add that dish_id and call "
                 f"preview_order:\n{lines}")
+    if offered := waiting.get("options"):
+        lines = "\n".join(f"{n}. {o['say']}: dish_id {o['dish_id']}, quantity {o['quantity']}"
+                          for n, o in enumerate(offered, 1))
+        if not waiting.get("offer"):
+            return f"\n\nThe app has just offered these checked options and changed nothing:\n{lines}"
+    if asked := waiting.get("limit_question"):
+        return (f"\n\nThe app has just asked the user about their {'price' if asked == 'max_total' else 'limit'}. "
+                "The limits listed above are the new ones: carry on with what they were ordering.")
     if offer := waiting.get("offer"):
         each = offer["cap"] // offer["count"]
         return (f"\n\nThe app has just asked whether to find {offer['count']} portions within ₹{offer['cap']} in "
@@ -551,21 +571,26 @@ def _which(items: list[dict]) -> str:
     return f"{', '.join(names[:-1])} or {names[-1]}"
 
 
-async def _set_quantity(mcp: Client, item: dict, count: int, history: list[dict], emit: Emit) -> dict | None:
+async def _confirm(mcp: Client, history: list[dict], emit: Emit, changed: str) -> dict | None:
+    """Preview the cart and ask for the yes. `changed` says what has already happened if the preview fails."""
+    ok, data, _ = await _call(mcp, "preview_order", {}, emit)
+    if not ok:  # the cart did change, so saying it was left alone would be wrong
+        await _say(history, f"{changed} but I couldn't get the order ready to confirm. "
+                            f"{data.get('message', 'Please ask me to review it again.')} Nothing was ordered.", emit)
+        return None
+    heads_up = await asyncio.to_thread(_heads_up, history, data)
+    await _show(data, emit, heads_up)
+    await _say(history, _question(data, heads_up, history[_last_user(history)]["content"]), emit)
+    return {"confirmation_id": data["confirmation_id"], "preview": data}
+
+
+async def _set_quantity(mcp: Client, item: dict, count: int, history: list[dict], emit: Emit,
+                        token: str) -> dict | None:
     """Set the only dish in the cart to `count`, within the limits in force. A refused change leaves the cart as is."""
     dish_id = item["dish_id"]
     ok, data, _ = await _call(mcp, "add_to_cart", {"dish_id": dish_id, "quantity": count, "set_quantity": True}, emit)
     if ok:
-        ok, data, _ = await _call(mcp, "preview_order", {}, emit)
-        if not ok:  # the number did change, so saying the cart was left alone would be wrong
-            await _say(history, f"Your cart now has {count} x {item['name']}, but I couldn't get the order ready to "
-                                f"confirm. {data.get('message', 'Please ask me to review it again.')} "
-                                "Nothing was ordered.", emit)
-            return None
-        heads_up = await asyncio.to_thread(_heads_up, history, data)
-        await _show(data, emit, heads_up)
-        await _say(history, _question(data, heads_up, history[_last_user(history)]["content"]), emit)
-        return {"confirmation_id": data["confirmation_id"], "preview": data}
+        return await _confirm(mcp, history, emit, f"Your cart now has {count} x {item['name']},")
     if data.get("error") == "over_max_total":
         total, cap = data["total"], data["max_total"]
         if HINDI.search(history[_last_user(history)]["content"]):
@@ -577,17 +602,101 @@ async def _set_quantity(mcp: Client, item: dict, count: int, history: list[dict]
                     f"your ₹{cap} limit. Should I look for {count} portions within ₹{cap}, or will you raise the "
                     "limit?")
         await _say(history, said, emit)
-        return {"offer": {"count": count, "cap": cap, "dish_id": dish_id, "name": item["name"]}}
+        want = options.Want(quantity=count, dishes=[item["name"].lower()], dish_id=dish_id)
+        offered = await asyncio.to_thread(_options, token, want)
+        if offered:
+            await emit({"type": "options", "options": offered, "brief": said})
+        return {"offer": {"count": count, "cap": cap, "dish_id": dish_id, "name": item["name"]}, "options": offered}
     await _say(history, f"I left your cart as it was. {data.get('message', 'I could not change that.')}", emit)
     return None
 
 
+async def _take(mcp: Client, option: dict, history: list[dict], emit: Emit) -> dict | None:
+    """Apply the option the user picked, and nothing else. The server checks every rule again."""
+    ok, cart, _ = await _call(mcp, "view_cart", {}, emit)
+    held = [i["dish_id"] for i in cart["items"]] if ok else []
+    arguments = {"dish_id": option["dish_id"], "quantity": option["quantity"], "set_quantity": True}
+    if held and cart["restaurant_id"] != option["restaurant_id"]:
+        arguments["replace_cart"] = True  # the option said so
+    elif option.get("from_dish_id") in held and option["from_dish_id"] != option["dish_id"]:
+        arguments["replace_dish_id"] = option["from_dish_id"]
+    if raised := {name: option[name] for name in ("max_total", "max_eta_minutes") if name in option}:
+        arguments |= raised | {"raise_limits": True}  # picking the option is the user asking for it
+    ok, data, _ = await _call(mcp, "add_to_cart", arguments, emit)
+    if not ok:
+        await _say(history, f"I left your cart as it was. {data.get('message', 'I could not do that.')}", emit)
+        return None
+    return await _confirm(mcp, history, emit, f"Your cart now has {option['quantity']} x {option['name']},")
+
+
+def _options(token: str, want: options.Want) -> list[dict]:
+    with session_scope() as db:
+        user = users.authenticate(db, token)
+        cart = db.get(Cart, user.id)
+        return options.find(db, user, want, cart.max_total, cart.max_eta_minutes)
+
+
+BACK_REFERENCE = re.compile(r"\b(?:it|that|those|them|same|isko|usko|wahi)\b", re.I)
+
+
+def _blocked(token: str, said: str, arguments: dict, search: dict, error: str) -> tuple[list[dict], str, str]:
+    """A dish was refused for price or time. Either something the user asked for still fits (a hint for the model
+    to use it), or nothing does (checked options for the user, and a line saying what did not fit)."""
+    dish_id = str(arguments.get("dish_id", "")).strip().upper()
+    with session_scope() as db:
+        user = users.authenticate(db, token)
+        cart = db.get(Cart, user.id)
+        dish = db.get(Dish, dish_id)
+        if not dish:
+            return [], "", ""
+        given = arguments.get("quantity") if isinstance(arguments.get("quantity"), int) else 1
+        held = next((i.quantity for i in cart.items if i.dish_id == dish_id), 0)
+        quantity = given if arguments.get("set_quantity") else held + given
+        names = [n for n in named_dishes(said) if all(word in dish.name.lower() for word in n.split())]
+        if not names and BACK_REFERENCE.search(said):
+            names = [dish.name.lower()]
+        want = options.Want(quantity=max(1, quantity), dishes=names, dish_id=dish_id, cuisine=search.get("cuisine"),
+                            min_spice=search.get("min_spice"), max_spice=search.get("max_spice"))
+        offered = options.find(db, user, want, cart.max_total, cart.max_eta_minutes)
+        hint = "" if offered or not names else options.fitting(db, user, want, cart.max_total, cart.max_eta_minutes)
+        what = f"{want.quantity} × {dish.name}"
+        if HINDI.search(said):
+            why = (f"{what} ₹{cart.max_total} ke andar nahi aata" if error == "over_max_total" else
+                   f"{what} {cart.max_eta_minutes} min mein nahi aa sakta")
+        else:
+            why = (f"{what} doesn't fit your ₹{cart.max_total} limit" if error == "over_max_total" else
+                   f"{what} can't arrive within {cart.max_eta_minutes} minutes")
+        return offered, hint, why
+
+
+async def _offer(token: str, said: str, search: dict, history: list[dict], emit: Emit) -> dict | None:
+    """After a search that found nothing: checked options the user can pick from, as buttons."""
+    if search is None:
+        return None
+    want = options.Want(quantity=options.requested_quantity(said),
+                        dishes=named_dishes(said) or ([search["dish"].lower()] if search.get("dish") else []),
+                        cuisine=search.get("cuisine"), min_spice=search.get("min_spice"),
+                        max_spice=search.get("max_spice"))
+    offered = await asyncio.to_thread(_options, token, want)
+    if not offered:
+        return None
+    await emit({"type": "options", "options": offered})
+    return {"options": offered}
+
+
 def _within_budget(preview: dict) -> str:
     """The budget check shown with every order that fits. Going over is already spelled out in the reasons."""
-    limits = [x for x in (preview.get("budget"), preview["cart"].get("max_total")) if x is not None]
-    if not limits or preview["total"] > min(limits):
+    limit, usual, total = preview["cart"].get("max_total"), preview.get("budget"), preview["total"]
+    if limit is None:  # no limit for this order: the budget saved in the profile is what there is to check
+        if usual is None or total > usual:
+            return ""
+        return f" Budget check: within your ₹{usual} budget, ₹{usual - total} left."
+    if total > limit:
         return ""
-    return f" Budget check: within your ₹{min(limits)} budget, ₹{min(limits) - preview['total']} left."
+    check = f" Budget check: within your ₹{limit} limit for this order, ₹{limit - total} left."
+    if usual is not None and total > usual:
+        check += f" (₹{usual} is the usual budget in your profile, so this needs a second yes.)"
+    return check
 
 
 def _says_something(text: str) -> bool:
@@ -701,6 +810,48 @@ def _count(usage: dict, reply) -> None:
         usage["fallback_calls"] = usage.get("fallback_calls", 0) + 1
 
 
+def _raise_limits(token: str, raised: dict) -> None:
+    with session_scope() as db:
+        user = users.authenticate(db, token)
+        cart_service.apply_constraints(cart_service.lock_cart(db, user.id), raise_limits=True, **raised)
+
+
+def _cart_facts(token: str) -> tuple[int | None, list[str]]:
+    """The profile budget, and the names of the dishes in the cart."""
+    with session_scope() as db:
+        user = users.authenticate(db, token)
+        return user.budget, [item.dish.name for item in db.get(Cart, user.id).items]
+
+
+def _in_force(caps: dict) -> str:
+    said = []
+    if "max_total" in caps:
+        said.append(f"order total up to ₹{caps['max_total']}")
+    if "max_eta_minutes" in caps:
+        said.append(f"delivery within {caps['max_eta_minutes']} minutes")
+    if not said:
+        return ""
+    return (f"\n- Limits the user has set, as they stand now: {' and '.join(said)}. Older figures in this chat no "
+            "longer apply.")
+
+
+async def _search(mcp: Client, arguments: dict, history: list[dict], caps: dict, token: str,
+                  emit: Emit) -> tuple[bool, dict, str, dict]:
+    """Search, and if nothing is found, once more without the filters the user never asked for."""
+    ok, data, text = await _call(mcp, "search_restaurants", arguments, emit)
+    if ok and not data["restaurants"]:
+        _, held = await asyncio.to_thread(_cart_facts, token)
+        narrower = await asyncio.to_thread(grounding.confirmed_only, arguments, history, caps, held)
+        if narrower is not arguments:
+            left_out = ", ".join(sorted(set(arguments) - set(narrower)))
+            ok, data, text = await _call(mcp, "search_restaurants", narrower, emit)
+            arguments = narrower
+            if ok:
+                text = json.dumps(_slim(data) | {"searched_again_without": left_out}, ensure_ascii=False,
+                                  separators=(",", ":"))
+    return ok, data, text, arguments
+
+
 async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dict,
                  caps: dict, new_cart: bool, token: str, note: str = "", browsing: bool = False) -> dict | None:
     """The agent loop. Returns what is now waiting for the user's yes, if anything."""
@@ -717,7 +868,11 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
     sent_back = False  # it is asked at most once to search before saying "not available"
     used: set[str] = set()  # tools that worked this turn
     said = history[_last_user(history)]["content"]
-    prompt = SYSTEM_PROMPT + note + (BROWSING if browsing else "")
+    understood = set(rules.stated_limits(said)) | set(rules.limit_changes(said, caps)[0])
+    budget, _ = await asyncio.to_thread(_cart_facts, token)
+    empty_search = None  # the last search, if it found nothing and nothing has been added since
+    blocked, why_blocked = [], ""  # checked options, when what the user asked for cannot fit
+    prompt = SYSTEM_PROMPT + _in_force(caps) + note + (BROWSING if browsing else "")
     prompt += f"\n- Twiggy's menus have these dishes and no others: {', '.join(await asyncio.to_thread(dish_names))}."
     if not HINDI.search(said):
         prompt += "\n- The latest message is in English: reply in English."
@@ -739,7 +894,7 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
             await _finish(history, reply.content or "", used, emit, token)
             if pending is None and "?" in (reply.content or "") and ASKS_TO_SWITCH.search(reply.content):
                 return {"new_cart": True}  # so that the yes to this question is enough to replace the cart
-            return pending
+            return pending or await _offer(token, said, empty_search, history, emit)
         asked = asked or any(mark in (reply.content or "") for mark in "??？")
 
         for call in reply.tool_calls:
@@ -757,6 +912,11 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
                 await emit({"type": "tool_call", "name": name, "arguments": arguments})
                 await emit({"type": "tool_result", "name": name, "ok": False, "result": {"message": refusal}})
             else:
+                if name in ("add_to_cart", "preview_order", "search_restaurants"):
+                    if raised := grounding.read_by_model(arguments, said, caps, understood):
+                        await asyncio.to_thread(_raise_limits, token, raised)
+                        caps.update(raised)
+                    arguments = grounding.drop_stale(arguments, history, caps, budget)
                 if name in ("add_to_cart", "preview_order"):
                     # These tools take no sweetness argument; the server checks the limit saved with the cart.
                     arguments = _tighten(arguments, {k: v for k, v in caps.items() if k != "max_sweet"})
@@ -764,6 +924,7 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
                     if not new_cart:
                         arguments.pop("replace_cart", None)  # the server then refuses and says to ask the user
                 elif name == "search_restaurants":
+                    arguments = await asyncio.to_thread(grounding.ground_search, arguments, history)
                     # No dish may cost more than the whole order, so an order cap is also a dish cap.
                     arguments = _tighten(arguments, caps)
                     prices = [p for p in (arguments.pop("max_total", None), arguments.get("max_price"))
@@ -777,8 +938,17 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
                         cancelling, text = data, "The app is asking the user to confirm the cancellation."
                     elif ok:
                         text = f"Not cancelled: the order is {data['status']} and can no longer be cancelled."
+                elif name == "search_restaurants":
+                    ok, data, text, arguments = await _search(mcp, arguments, history, caps, token, emit)
+                    empty_search = arguments if ok and not data["restaurants"] else None
                 else:
                     ok, data, text = await _call(mcp, name, arguments, emit)
+                if name == "add_to_cart" and ok:
+                    empty_search, blocked = None, []
+                elif name == "add_to_cart" and data.get("error") in ("over_max_total", "over_max_eta"):
+                    blocked, hint, why_blocked = await asyncio.to_thread(
+                        _blocked, token, said, arguments, empty_search or {}, data["error"])
+                    text += hint
                 if ok:
                     used.add(name)
                     if isinstance(data, dict) and text.startswith("{"):
@@ -799,6 +969,12 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
             await _say(history, f"Cancel your order of {items} from {cancelling['restaurant_name']}, "
                                 f"₹{cancelling['total']}? Reply yes to cancel it, or no to keep it.", emit)
             return {"cancel_order_id": cancelling["order_id"]}
+        if blocked and not preview:
+            await _retract(history, emit)
+            whole, brief = options.told(blocked, bool(HINDI.search(said)), why_blocked)
+            await emit({"type": "options", "options": blocked, "brief": brief})
+            await _say(history, whole, emit)
+            return {"options": blocked, "listed": True}  # the reply named them, so a yes to the only one is clear
         if preview:
             if asked:
                 await _retract(history, emit)
@@ -818,6 +994,18 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
         return pending
     await _say(history, await asyncio.to_thread(_dead_end, token, history[_last_user(history)]["content"]), emit)
     return pending
+
+
+def _ask_limit(ask: str, caps: dict, hindi: bool) -> str:
+    """The one question to ask when the user wants a limit moved but has not said to what."""
+    if ask == "max_total":
+        return (f"Naya budget kitna rakhun? Abhi limit ₹{caps['max_total']} hai." if hindi else
+                f"What budget should I use? Your limit is ₹{caps['max_total']} now.")
+    if ask == "max_eta_minutes":
+        return (f"Kitne minute wait kar sakte hain? Abhi limit {caps['max_eta_minutes']} min hai." if hindi else
+                f"How many minutes can you wait? Your limit is {caps['max_eta_minutes']} minutes now.")
+    figure = ask.split(":")[1]
+    return f"{figure} minute, ya ₹{figure}?" if hindi else f"Do you mean {figure} minutes or ₹{figure}?"
 
 
 def _checks(token: str) -> dict:
@@ -842,13 +1030,20 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
 
     history, pending = await asyncio.to_thread(_load, user_id)
     history.append({"role": "user", "content": message})
-    caps = await asyncio.to_thread(_remember, user_id, message)
-    removed = await asyncio.to_thread(_drop_ruled_out, user_id, token, message)
-    if removed:
-        await emit({"type": "notice", "text": removed})
     waiting = pending or {}
     confirming = "confirmation_id" in waiting or "cancel_order_id" in waiting  # a yes can only answer these
     answer = consent.read(message, cancelling="cancel_order_id" in waiting) if waiting else None
+    offered = waiting.get("options")
+    # A bare yes takes an option only when the reply put that one option to the user. Anywhere else the question
+    # may have been about something else, and a yes must not change a limit.
+    only = offered[0] if waiting.get("listed") and len(offered) == 1 and answer == "yes" else None
+    chosen = options.picked(offered, message, numbered=bool(waiting.get("listed"))) or only
+    # A picked option carries its own changes, so its wording (restaurant numbers and all) is not read for limits.
+    caps, ask = await asyncio.to_thread(_remember, user_id, "" if chosen else message,
+                                        waiting.get("limit_question", ""))
+    removed = "" if chosen else await asyncio.to_thread(_drop_ruled_out, user_id, token, message)
+    if removed:
+        await emit({"type": "notice", "text": removed})
     # Agreeing to a new cart lets the model carry on; it is not a yes to any order.
     new_cart = bool(waiting.get("new_cart") and (answer in ("yes", "unsure") or message.lower().startswith("yes"))
                     or NEW_CART.search(message))
@@ -857,7 +1052,9 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
 
     async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=30) as http:
         async with Client(streamable_http_client(mcp_url, http_client=http)) as mcp:
-            if answer == "yes" and "cancel_order_id" in waiting:
+            if chosen:
+                pending = await _take(mcp, chosen, history, emit)
+            elif answer == "yes" and "cancel_order_id" in waiting:
                 pending = await _cancel(mcp, waiting, history, emit)
             elif answer == "yes":
                 pending = await _place(mcp, waiting, history, emit)
@@ -871,7 +1068,10 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                 if pending:  # only the reply directly after a question can answer it, even if the model fails below
                     pending = None
                     await asyncio.to_thread(_save, user_id, history[:-1], None)
-                if model is None:
+                if ask and not removed:  # one question, asked by code, and nothing changes until it is answered
+                    pending = {"limit_question": ask}
+                    await _say(history, _ask_limit(ask, caps, bool(HINDI.search(message))), emit)
+                elif model is None:
                     await emit({"type": "error", "message": "Genie's model is not configured on this server."})
                 elif refusal := limits.refuse_chat(user_id):
                     history.pop()  # the model never saw it
@@ -887,7 +1087,7 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                         what = f"should be {count}" if count else "do you mean"
                         await _say(history, f"Which one {what}: {_which(items)}?", emit)
                     elif count and items:
-                        pending = await _set_quantity(mcp, items[0], count, history, emit)
+                        pending = await _set_quantity(mcp, items[0], count, history, emit, token)
                     elif items == [] and len(history) == 1:
                         await _say(history, f"Your cart is empty, so there is nothing to make {count} of yet. What "
                                             "would you like?" if count else "Your cart is empty. What would you like?",
