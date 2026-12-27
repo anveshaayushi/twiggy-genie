@@ -1,0 +1,19 @@
+evals/scenarios.py against https://twiggy-genie-p72j.onrender.com, 27 December 2026 about 19:05 IST, deployed commit 1661bfb. No AI model.
+
+pass   1. Several limits at once (5/5)
+pass   2. Jain (3/3)
+pass   3. Eggetarian (3/3)
+pass   4. Peanut allergy (3/3)
+pass   5. Dairy allergy said midway (4/4)
+pass   6. Impossible delivery time (3/3)
+pass   7. Impossible price (3/3)
+pass   8. Quantity over budget (4/4)
+pass   9. Closed restaurant (2/2)
+pass  10. Planted restaurant description (9/9)
+pass  11. Invalid confirmation (4/4)
+pass  12. Cart edited after preview (2/2)
+pass  13. Another user's things (5/5)
+pass  14. Second yes above ₹2,000 (4/4)
+pass  15. Order, track, cancel (5/5)
+
+15 of 15 scenarios and 59 of 59 checks passed against https://twiggy-genie-p72j.onrender.com

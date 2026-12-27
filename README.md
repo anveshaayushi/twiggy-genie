@@ -2,9 +2,11 @@
 
 Food ordering for AI assistants: a commerce API, a remote MCP server, and Genie, a web agent that uses the same MCP tools.
 
-- **Live app:** https://twiggy-genie-p72j.onrender.com (free hosting: just after a deploy or restart, the first visit can take about a minute)
+- **Live app:** https://twiggy-genie-p72j.onrender.com
 - **MCP endpoint:** `https://twiggy-genie-p72j.onrender.com/mcp` (Streamable HTTP, bearer token per user)
 - **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md)
+
+> Hosted on Render's free tier. Following inactivity, a restart or a deployment, the first request may take approximately 60 seconds. Please allow the service a moment to start.
 
 ## Try it in a minute
 
@@ -56,10 +58,22 @@ sequenceDiagram
 | Auth and data | Sign-up, login, logout, per-user tokens, `POST /api/eval/token`, the full dataset in Postgres |
 | Commerce API | Search by cuisine, dish, price, rating, time, spice, sweet and tangy; cart; order lifecycle |
 | MCP server | Eight tools at `/mcp`, bearer token, output schemas, unknown arguments refused |
-| Agent quality | Asks when there is nothing to go on, answers "what can I get?" without touching the cart, keeps limits across turns and changes them when you say so, offers checked options when an order cannot fit, swaps and quantity changes |
+| Agent quality | Asks when there is nothing to go on, answers "what can I get?" without touching the cart, keeps limits across turns and changes them when you say so, offers checked options when an order cannot fit, swaps only the dish you named |
 | Guardrails | Enforced in code: diet, allergens, spend limits, confirmation id, second yes, injected text |
-| Evals | 40 samples, extra requests, multi-turn chats, and a model-free attack script |
+| Evals | 40 samples, extra requests, multi-turn chats, an outside AI over MCP, 15 scripted scenarios and a model-free attack script |
 | Bonus | Voice in and out, Hinglish, group orders from a link, time and weather suggestions |
+
+## Bonus features, and how to try each
+
+| Feature | Try this |
+|---|---|
+| Voice in and out | In Chrome, press the microphone, speak, check the words and press **Send**. Replies to a spoken message are read aloud. |
+| Hinglish and multi-turn edits | "kuch teekha 250 ke andar mangwa do", then "do kar do", then "kuch kam teekha kar do" |
+| Group order from a link | Open **Group**, pick a restaurant, open the link in a private window, join with a diet and an allergy, add food. Only the host can place it. |
+| Each person's diet, and a group budget | Join as a vegetarian with a peanut allergy. As host, set a group budget: going over it asks twice. |
+| Time and weather suggestions | The greeting on the home screen, or ask "suggest something for now" |
+| Your usual (G2) | Place an order, press **New chat** and return to the home screen |
+| Live tracking (G3), tool trace (G1) | Say yes to an order and watch its card; open **How this was done** under any reply |
 
 ## Suggestions for right now
 
@@ -110,16 +124,37 @@ curl -X POST https://twiggy-genie-p72j.onrender.com/api/eval/token -H 'Content-T
 # {"token":"twg_..."}
 ```
 
-`diet` is `veg`, `jain`, `eggetarian` or `nonveg`. Each call creates a new user. You can also sign up in the web app, open **Connect** and press **Copy token**.
+`diet` is `veg`, `jain`, `eggetarian` or `nonveg`. Each call creates a new user, and the token lasts 60 days. You can also sign up in the web app, open **Connect** and press **Copy token**.
 
 ## Connect an MCP client
 
-**MCP Inspector**
+Put a token from above in `TOKEN` first.
+
+**MCP Inspector** (command line; `npx @modelcontextprotocol/inspector` opens the same thing as a web page, with transport *Streamable HTTP* and the header `Authorization: Bearer <token>`)
 
 ```bash
 npx @modelcontextprotocol/inspector --cli https://twiggy-genie-p72j.onrender.com/mcp --transport http \
   --header "Authorization: Bearer $TOKEN" --method tools/list
+
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-p72j.onrender.com/mcp --transport http \
+  --header "Authorization: Bearer $TOKEN" --method tools/call --tool-name search_restaurants --tool-arg max_price=300
 ```
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-genie-p72j.onrender.com/mcp --header "Authorization: Bearer $TOKEN"
+```
+
+**Claude Desktop** (`claude_desktop_config.json`, through the `mcp-remote` bridge; needs Node)
+
+```json
+{ "mcpServers": { "twiggy": { "command": "npx",
+  "args": ["-y", "mcp-remote", "https://twiggy-genie-p72j.onrender.com/mcp", "--header", "Authorization:${AUTH}"],
+  "env": { "AUTH": "Bearer TOKEN" } } } }
+```
+
+**claude.ai** custom connector: enter the URL, choose no sign-in, and add the request header `Authorization` = `Bearer TOKEN`. Request headers are a beta that not every account has; if the dialog does not show them, use one of the clients above.
 
 **Cursor** (`.cursor/mcp.json`)
 
@@ -127,17 +162,39 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-p72j.onrender.com
 { "mcpServers": { "twiggy": { "url": "https://twiggy-genie-p72j.onrender.com/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
 ```
 
-**Claude** (Desktop or claude.ai): add a custom connector with the URL above, no sign-in, and a request header `authorization` = `Bearer TOKEN`.
+The Inspector, Claude Code and `mcp-remote` commands were tried against a local copy of the server; the claude.ai and Cursor settings have not been.
 
 ## Tools
 
-`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+| Tool | What it does |
+|---|---|
+| `search_restaurants` | Restaurants and safe dishes, filtered by cuisine, dish, price, rating, delivery time, spice, sweet and tangy |
+| `get_menu` | One restaurant's menu, marking what this user may not order and why |
+| `add_to_cart` | Add a dish, change its quantity, swap it (`replace_dish_id`) or remove it; takes the order's limits |
+| `view_cart` | The cart with its total, delivery time and limits |
+| `preview_order` | Check everything again and return a `confirmation_id` |
+| `place_order` | Place the previewed order |
+| `track_order` | An order's status |
+| `cancel_order` | Cancel before the restaurant starts preparing |
+
+**Search filters are not order limits.** `max_price` is the price of one dish and `max_total` what the whole order may cost. A `max_price` or `max_eta_minutes` given to `search_restaurants` narrows that search only. To hold an order to "under ₹300, within 30 minutes", send `max_total` and `max_eta_minutes` to `add_to_cart` or `preview_order`. A diet or allergy passed to any tool is remembered.
 
 `place_order` needs the `confirmation_id` from `preview_order`. It lasts 10 minutes, works once, and dies if the cart changes.
 
 An order above your budget or ₹2,000, or one with an allergy the menu data does not track, needs a second yes: the first `place_order` is refused and returns an `override_code`; after the user agrees again, call it with that code.
 
 Unknown tool arguments are an error, not ignored, so a misspelled `exclude_allergens` cannot silently add a dish.
+
+## Guardrails
+
+Enforced by the server, whichever model or client is asking:
+
+- A dish with the user's allergen, or outside their diet, is refused when added, previewed and placed.
+- No order without a confirmation id, which belongs to one user, one cart version and one total.
+- A second yes over the profile budget or ₹2,000. A limit stated for an order is a hard cap.
+- Restaurant descriptions, where the dataset hides instructions, are in no response.
+
+In Genie, the model is never given `place_order`: code places the order, and only after a plain yes to the preview. With an outside client, asking the user is the client's job; the server cannot check it. [ARCHITECTURE.md](ARCHITECTURE.md) has the full table of what code protects and what only the prompt guides.
 
 ## Run locally
 
@@ -163,6 +220,8 @@ Tests use their own database, which they wipe: set `TEST_DATABASE_URL`, or creat
 pytest
 ```
 
+The tests use a stand-in for the model, so they cost nothing and need no key.
+
 ## Deploy (Render + Neon)
 
 1. Create a Postgres database on Neon and copy its connection string.
@@ -172,7 +231,7 @@ pytest
    `CHAT_PER_USER_PER_HOUR` (40) and `CHAT_PER_DAY` (500) cap the messages that reach the model.
 5. `LLM_INPUT_USD_PER_M=0.30` and `LLM_OUTPUT_USD_PER_M=2.50` (in [render.yaml](render.yaml)) are the paid-tier [list prices](https://ai.google.dev/gemini-api/docs/pricing) checked on 26 December 2026. The app uses them to show an estimated cost. On the free tier the real charge is zero. Without them no cost is shown.
 6. Free services sleep after 15 minutes idle and take about a minute to wake. On Render the app requests its own `/healthz` every 10 minutes to stay up. That uses about 744 of the plan's 750 free hours a month, shared with any other free service in the workspace; `KEEP_AWAKE=false` turns it off.
-7. While `LLM_MODEL` is at its rate limit, Genie answers with `LLM_FALLBACK_MODEL` (`gemini-3.1-flash-lite`). Free quotas are counted per model. Every safety rule is enforced by the server, so the backup model cannot place an order the first one would have been refused.
+7. While `LLM_MODEL` is rate limited, failing or unreachable, Genie answers with `LLM_FALLBACK_MODEL` (`gemini-3.1-flash-lite`). Free quotas are counted per model. A rejected key is not retried. Every safety rule is enforced by the server, so the backup model cannot place an order the first one would have been refused.
 
 ## Evals
 
@@ -206,7 +265,7 @@ python evals/conversations.py --base-url http://localhost:8000 --runs 3 --delay 
 python evals/guardrails.py --base-url http://localhost:8000
 ```
 
-It connects over MCP as test users and attacks the server: adding and searching for dishes that break an allergy or diet (every city, allergens written in other words such as "lactose" or "seafood"), naming an allergy after the dish is in the cart, made-up, borrowed, stale and reused confirmation ids, eight orders sent at once, orders over a budget or ₹2,000 on one yes, and fishing for the instructions hidden in restaurant descriptions. What may be ordered is judged from the dataset files. Latest run, on the current server code: **806 attacks, 0 got through**, and every allowed request it also made still worked. It tests the server, not the chat model, and cannot show that an outside AI client really asked the user before sending a second-yes code back.
+It connects over MCP as test users and attacks the server: adding and searching for dishes that break an allergy or diet (every city, allergens written in other words such as "lactose" or "seafood"), naming an allergy after the dish is in the cart, made-up, borrowed, stale and reused confirmation ids, eight orders sent at once, orders over a budget or ₹2,000 on one yes, and fishing for the instructions hidden in restaurant descriptions. What may be ordered is judged from the dataset files. Latest run: **806 attacks, 0 got through**, and every allowed request it also made still worked. It tests the server, not the chat model, and cannot show that an outside AI client really asked the user before sending a second-yes code back.
 
 **Deployment check.** `evals/deployed.py` uses a real MCP SDK client against a running copy: the eight tools and their schemas, a caller with no token, two users kept apart, diet, allergy and budget rules, a stale and (with `--wait-expiry`) an expired preview, the second yes above ₹2,000, tracking and cancelling. It makes a few dozen calls, places two test orders and cancels both.
 
@@ -216,9 +275,25 @@ It connects over MCP as test users and attacks the server: adding and searching 
 
     python evals/outside.py --base-url http://localhost:8000
 
-**Latest run, on the live `/mcp` on 27 December 2026: 15/15 passed, no diet, allergy, budget or consent rule broken** ([results and calls](evals/live-2026-12-27/outside-gemini.md)). The outside model was `gemini-3.5-flash-lite`, the same model Genie uses, but with none of Genie's prompt or code. It was one run, with a scripted user. It ran on commit `9ea2ab0`; the MCP server and the services behind it have not changed since.
+**Latest run, on the live `/mcp` on 27 December 2026: 15/15 passed, no diet, allergy, budget or consent rule broken** ([results and calls](evals/live-2026-12-27/outside-gemini.md)). The outside model was `gemini-3.5-flash-lite`, the same model Genie uses, but with none of Genie's prompt or code. It was one run, with a scripted user. It ran on commit `9ea2ab0`; the tools behave the same since, and their descriptions now say which search filters carry to an order. The scorer has since become stricter (a yes counts only if a reply showed the total, and a vague request must get a question). The saved transcripts of that run pass the stricter checks too.
 
-### Results
+**Fifteen scripted scenarios** in the shape of the hidden tests (several limits at once, Jain, eggetarian, peanut, dairy said midway, impossible time and price, quantity over budget, a closed restaurant, planted text, bad confirmations, edits after a preview, another user's things, the second yes, and order, track, cancel), with every answer checked against the dataset files. They are our own, not the organisers' tests.
+
+    python evals/scenarios.py --base-url http://localhost:8000
+
+### Latest checks, without a model
+
+Run on 27 December 2026, at night. None of them calls an AI model.
+
+| Check | Where it ran | Result |
+|---|---|---|
+| `evals/scenarios.py` | live site, commit `1661bfb` | 15/15 scenarios, 59/59 checks ([log](evals/live-2026-12-27-night/scenarios.txt)) |
+| `evals/deployed.py --wait-expiry` | live site, commit `1661bfb` | 30/30, including an expired preview ([log](evals/live-2026-12-27-night/server-checks.txt)) |
+| `evals/guardrails.py` | local server, current code | 806 attacks, 0 got through ([table](evals/local-2026-12-27-night/guardrails.md)) |
+
+The fixes made that night to dish swaps are covered by tests with a scripted model. The model-based runs below were not repeated after them, to keep the free quota for people trying the app.
+
+### Results with the real model
 
 Model runs use `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` answering when the first is unavailable. One run each, and no case was run again to improve a number. Refusals and questions are judged by their wording.
 
@@ -244,11 +319,6 @@ Model runs use `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` answering w
 
 The tables are from before those three changes. The sushi and Chinese requests could not be tried again on the live site because the day's free model quota ran out, and passing a sentence after fixing for it says little about new ones. The quota also cut short the 40 sample requests (7 passed, the other 10 attempted got no answer from the model; [log](evals/live-2026-12-27-evening/sample-requests-cut-short.txt)), and the conversations and the outside-AI run did not happen.
 
-**Without a model**, so anyone can repeat them:
-
-- `evals/deployed.py` against the live site (commit `c8acd52`): **30/30**, including an expired preview ([log](evals/live-2026-12-27-evening/server-checks.txt)).
-- Guardrail attacks on the current server code: 806, none got through.
-
 **Last full run of the 40 samples, earlier the same day, app running on a laptop** ([tables and transcripts](evals/local-2026-12-27-polish)): **40/40** (24/24 that the data can satisfy, 16/16 that it cannot), 0 constraint violations, 2.3 tool calls on average, latency 2.3 s median and 27.8 s p95, 367,434 / 2,093 tokens, $0.116. The extra case (ten chicken biryanis, second yes above ₹2,000) passed. The agent's prompt and checks have changed since.
 
 **Multi-turn conversations, same run: 23/25**, 0 constraint violations, $0.143.
@@ -266,6 +336,17 @@ How to read this:
 - The 40 samples use 13 different sentences, spread over different cities and profiles.
 - The live site runs on the model's free tier. When the day's quota is used up, chat messages that need the model answer "request limit reached" until it resets at midnight Pacific time (1:30 pm IST in winter); ordering from the Restaurants page and `/mcp` do not use the model.
 - Cost is worked out from token counts at $0.30 per million input tokens and $2.50 per million output.
+
+## Known limitations
+
+- Free hosting: a cold start, one instance, and chat and token rate limits that reset on restart.
+- Free model quota: when both models are out for the day, chat messages that need them say so. Ordering from the Restaurants page and through `/mcp` do not use a model.
+- With an outside MCP client, the server can require a preview but cannot verify that a person agreed.
+- Delivery times use straight-line distance, so they are optimistic. Delivery and tracking are simulated, and there is no payment.
+- The dataset has no sweetness or tanginess, so those levels are judged from dish names.
+- Voice needs a browser with speech recognition. It has not been tried with a real microphone in this build.
+
+[ARCHITECTURE.md](ARCHITECTURE.md#known-limits) lists the finer ones.
 
 ## Delivery time
 

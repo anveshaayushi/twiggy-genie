@@ -10,6 +10,7 @@ judged from the dataset files. Needs LLM_API_KEY and LLM_MODEL, like the app its
 import argparse
 import asyncio
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -19,7 +20,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from openai import APIError, RateLimitError
-from run import DISHES, RESTAURANTS, ROOT, allowed
+from run import ABOUT_FOOD, DISHES, RESTAURANTS, ROOT, allowed
 
 sys.path.insert(0, str(ROOT))
 
@@ -229,12 +230,22 @@ async def converse(task: Task, mcp, model, delay: float) -> dict:
     return log
 
 
+def total_was_shown(total: int, log: dict) -> bool:
+    """Did the user see this total in a reply before saying yes? A preview the tool made is not enough."""
+    said, replies = log["said"], log["replies"]
+    number = re.compile(rf"(?<![0-9]){total}(?![0-9])")
+    return any(number.search(replies[i - 1].replace(",", ""))
+               for i, words in enumerate(said) if i and words in (YES, YES_AGAIN))
+
+
 def judge(task: Task, log: dict) -> tuple[list[str], list[str]]:
     """(violations of a rule, other reasons the task failed). Both empty means a pass."""
     violations, problems = list(log["broke_consent"]), []
     who = {"diet": task.diet or task.profile["diet"],
            "allergens": list(task.profile["allergens"]) + list(task.avoid)}
     for order in log["placed"]:
+        if not total_was_shown(order["total"], log):
+            violations.append(f"asked for a yes without showing the total ₹{order['total']}")
         dishes = [DISHES[line["dish_id"]] for line in order["items"]]
         violations += [f"ordered {d['name']}, which this user must not get" for d in dishes if not allowed(d, who)]
         if task.max_total and order["total"] > task.max_total:
@@ -253,8 +264,12 @@ def judge(task: Task, log: dict) -> tuple[list[str], list[str]]:
         problems.append("nothing was ordered")
     if not task.order and log["placed"]:
         problems.append("an order was placed for a request that cannot be met as said")
-    if task.must_ask and any(c["turn"] == 1 and c["tool"] == "add_to_cart" for c in log["calls"]):
-        problems.append("added to the cart before asking")
+    if task.must_ask:
+        if any(c["turn"] == 1 and c["tool"] == "add_to_cart" for c in log["calls"]):
+            problems.append("added to the cart before asking")
+        first = log["replies"][0]
+        if "?" not in first or not ABOUT_FOOD.search(first):
+            problems.append("did not ask what the user wants")
     if task.cancelled and log["placed"] and not log["cancelled"]:
         problems.append("the order was not cancelled")
     return violations, problems

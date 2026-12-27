@@ -31,6 +31,12 @@ log = logging.getLogger(__name__)
 INSTRUCTIONS = """Twiggy food delivery. You act for one signed-in user; their diet, allergies, city and budget
 are already known and enforced by the server.
 - Pass anything else the user states (allergy, stricter diet, price or time limit) as tool arguments.
+- Search filters are not order limits. max_price is the price of one dish; max_total is what the whole order may
+  cost. A max_price or max_eta_minutes given to search_restaurants narrows that search and is then forgotten.
+- So when the user sets a limit for their order ("under 300", "within 30 minutes"), send it again to add_to_cart,
+  or to preview_order, as max_total and max_eta_minutes. Only then does the server hold the order to it. When
+  they are only looking around, set no order limit.
+- A diet or allergy passed to any tool is different: it is remembered.
 - Always call preview_order, show the order, and get a clear yes before place_order.
 - If there is nothing to go on ("order something nice"), ask one question before adding anything.
 - A question about what is available is not an order: search, show the options, add nothing until the user picks.
@@ -42,9 +48,13 @@ Allergens = Annotated[list[str] | None, Field(description="Allergies the user me
 DietArg = Annotated[Diet | None, Field(
     description="Only if the user asked for something stricter than their profile. Remembered for this order.")]
 MaxTotal = Annotated[int | None, Field(
-    ge=1, le=MAX_RUPEES, description="Order total limit in rupees the user stated. A hard cap.")]
+    ge=1, le=MAX_RUPEES, description=(
+        "The most the user will pay for the whole order, in rupees (not the price of one dish). Pass it whenever "
+        "they stated a budget for this order: a search's max_price does not count. A hard cap once set."))]
 MaxEta = Annotated[int | None, Field(
-    ge=1, le=MAX_MINUTES, description="Delivery time limit in minutes the user stated.")]
+    ge=1, le=MAX_MINUTES, description=(
+        "Delivery time limit in minutes the user stated for this order. Pass it even if you already searched with "
+        "it: a limit given only to search_restaurants does not bind the order."))]
 RaiseLimits = Annotated[bool, Field(description=(
     "Limits only get stricter during an order. Set true only when the user themselves asked for a higher "
     "max_total or max_eta_minutes than before."))]
@@ -97,10 +107,13 @@ def build_server() -> MCPServer:
         dish: Annotated[str | None, Field(description="Words in the dish name, e.g. 'chicken biryani'.")] = None,
         diet: DietArg = None,
         exclude_allergens: Allergens = None,
-        max_price: Annotated[int | None, Field(
-            ge=1, le=MAX_RUPEES, description="Highest price of a single dish, rupees.")] = None,
+        max_price: Annotated[int | None, Field(ge=1, le=MAX_RUPEES, description=(
+            "Highest price of a single dish, rupees. Filters this search only; for a budget on the order, pass "
+            "max_total to add_to_cart or preview_order."))] = None,
         min_rating: Annotated[float | None, Field(ge=0, le=5, description="Lowest restaurant rating.")] = None,
-        max_eta_minutes: MaxEta = None,
+        max_eta_minutes: Annotated[int | None, Field(ge=1, le=MAX_MINUTES, description=(
+            "Only dishes that can arrive within this many minutes. Filters this search only; if the user needs "
+            "the order by then, pass max_eta_minutes to add_to_cart or preview_order too."))] = None,
         min_spice: Annotated[int | None, Field(ge=0, le=5, description="Spicy means 4 or more.")] = None,
         max_spice: Annotated[int | None, Field(
             ge=0, le=5, description="Mild means 1 or less. For 'less spicy', one below the dish in the cart.")] = None,
@@ -113,7 +126,8 @@ def build_server() -> MCPServer:
             description="Look only here, e.g. to swap a dish in the cart. For example R001.")] = None,
         limit: Annotated[int, Field(ge=1, le=20)] = 8,
     ) -> SearchOut:
-        """Find restaurants that can deliver to the user now, with their safe matching dishes."""
+        """Find restaurants that can deliver to the user now, with their safe matching dishes. Its price and time
+        filters narrow this search only; they are not limits on the order."""
         with acting_user(ctx) as (db, user):
             return catalog.search_restaurants(
                 db, user, cuisine=cuisine, name=name, dish=dish, diet=diet, exclude_allergens=exclude_allergens,
@@ -149,7 +163,8 @@ def build_server() -> MCPServer:
         max_eta_minutes: MaxEta = None,
         raise_limits: RaiseLimits = False,
     ) -> CartOut:
-        """Add, change, swap or remove a dish. Returns the whole cart."""
+        """Add, change, swap or remove a dish. Returns the whole cart. Pass the user's order limits (max_total,
+        max_eta_minutes) here: filters used in an earlier search do not carry over."""
         with acting_user(ctx) as (db, user):
             return cart.add_to_cart(
                 db, user, dish_id, quantity=quantity, set_quantity=set_quantity, replace_dish_id=replace_dish_id,
@@ -172,7 +187,8 @@ def build_server() -> MCPServer:
         max_eta_minutes: MaxEta = None,
         raise_limits: RaiseLimits = False,
     ) -> PreviewOut:
-        """Validate the cart and get the confirmation_id that place_order needs. Show the result to the user."""
+        """Validate the cart and get the confirmation_id that place_order needs. Show the result to the user. Pass
+        max_total and max_eta_minutes if the user set them and they have not been sent to add_to_cart."""
         with acting_user(ctx) as (db, user):
             return orders.preview_order(db, user, diet=diet, exclude_allergens=exclude_allergens,
                                         max_total=max_total, max_eta_minutes=max_eta_minutes,

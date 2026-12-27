@@ -35,9 +35,11 @@ def explain(error: BaseException) -> str:
         return ("Genie's AI model has reached its request limit. Wait a minute and try again. "
                 "If it keeps happening, the daily limit may be used up. You can still order from Restaurants.")
     if isinstance(error, (InternalServerError, APIConnectionError)):
-        return "Genie's AI model is busy or unreachable right now. Please try again shortly."
+        return ("Genie's AI model is busy or unreachable right now. Please try again shortly. "
+                "You can still order from Restaurants.")
     if isinstance(error, (AuthenticationError, PermissionDeniedError)):
-        return "Genie's AI model rejected this server's API key. Check LLM_API_KEY."
+        return ("Genie's AI model rejected this server's API key. Check LLM_API_KEY. "
+                "You can still order from Restaurants.")
     return "Something went wrong. Please try again."
 
 

@@ -25,6 +25,8 @@ Recorded from the build sessions; the code was written with Claude.
 | Blank screen on the first chat message | Browser check: `l is not a function`. A React effect returned `scrollIntoView`'s value, a promise in newer Chrome, and React called it as a cleanup. | Braces around the effect body. |
 | Page scrolled sideways on a phone | Browser check measured 347 px of overflow: a grid column grew to fit long tool-trace lines. | `minmax(0, 1fr)` for the column. |
 | Price limits ignored when a tool call left them out | Dry run of the eval script with a naive stand-in model: "under 150" orders came out at ₹272 to ₹478. | Code reads plain limits from the message and adds them to the tool call. |
+| "Swap the paneer" replaced a dosa, with no paneer in the cart | Testing the live site with the real model. | The named dish is read by code; if it is not there, Genie asks one question and changes nothing. |
+| A swap that fitted was refused, and ₹544 was suggested | The same testing: the model added the new dish without saying which one it replaced, so both were priced. | Code fixes which dish leaves, leaves it out of the sum, and picks a milder dish itself when that is all that was asked. |
 | "New chat" kept the old price cap | Found while adding the fix above: limits live on the cart, which New chat did not reset. | New chat clears diet, price and time limits; allergies stay. |
 
 ### Found by a separate AI review, then fixed
@@ -46,7 +48,7 @@ A second agent that had not seen the code being written attacked the running app
 
 ## Not yet verified
 
-- Claude or Cursor connected to the deployed `/mcp`. The official MCP Python SDK client and raw HTTP calls have been.
+- Claude or Cursor connected to the deployed `/mcp`. The official MCP Python SDK client and raw HTTP calls have been; MCP Inspector, Claude Code and `mcp-remote` were tried against a local copy.
 - The trap requests (`evals/traps.json`) with the real model.
 - The 40 sample requests, the conversations and the outside-AI run with the real model since the last changes to Genie (27 December).
 - Voice ordering with a real microphone.

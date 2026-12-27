@@ -5,11 +5,13 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
-from openai import AsyncOpenAI, RateLimitError
+from openai import APIConnectionError, AsyncOpenAI, InternalServerError, RateLimitError
 
 log = logging.getLogger(__name__)
 
-COOL_DOWN_SECONDS = 60  # after a rate limit, how long to go to the backup model first
+COOL_DOWN_SECONDS = 60  # after a failure, how long to go to the backup model first
+# Failures another model may not share. A rejected key or a bad request would fail there too.
+TRY_THE_OTHER = (RateLimitError, InternalServerError, APIConnectionError)  # the last includes timeouts
 # Gemini accepts only its own signature back. For a call made by another model this value skips the check.
 SKIP_SIGNATURE = {"google": {"thought_signature": "skip_thought_signature_validator"}}
 
@@ -47,7 +49,7 @@ def _for(name: str, primary: str, messages: list[dict]) -> list[dict]:
 
 
 class OpenAICompatModel:
-    """One model, plus an optional backup that takes over while the first is at its rate limit.
+    """One model, plus an optional backup that takes over while the first is at its rate limit or failing.
 
     Free quotas are counted per model. The backup gets the same tools, and every safety rule is enforced by the
     server, so switching cannot allow an order that the first model would have been refused.
@@ -74,14 +76,15 @@ class OpenAICompatModel:
         order = [self.model, self.fallback]
         if time.monotonic() < self._limited_until:
             order.reverse()
-        # Waiting out a limit is pointless when another model is free, so the first try gets one retry only.
+        # Waiting is pointless when another model is free: the first is not retried at all, so the client never
+        # sleeps on a rate limit (it would honour a Retry-After of up to a minute) before switching.
         try:
-            return await self._create(self.client.with_options(max_retries=1), order[0], messages, tools), order[0]
-        except RateLimitError:
+            return await self._create(self.client.with_options(max_retries=0), order[0], messages, tools), order[0]
+        except TRY_THE_OTHER as error:
             if order[0] == self.model:
                 self._limited_until = time.monotonic() + COOL_DOWN_SECONDS
-            log.warning("%s is at its rate limit; trying %s", order[0], order[1])
-        return await self._create(self.client, order[1], messages, tools), order[1]
+            log.warning("%s failed (%s); trying %s", order[0], type(error).__name__, order[1])
+        return await self._create(self.client.with_options(max_retries=2), order[1], messages, tools), order[1]
 
     async def complete(self, messages: list[dict], tools: list[dict],
                        on_text: Callable[[str], Awaitable[None]]) -> Reply:

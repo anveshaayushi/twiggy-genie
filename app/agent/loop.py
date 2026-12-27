@@ -16,7 +16,7 @@ from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import select
 
 from app import rules
-from app.agent import consent, grounding, limits, options
+from app.agent import consent, grounding, limits, options, swap
 from app.agent.act import only_needs_adding
 from app.agent.browse import is_browsing
 from app.agent.named import dish_names, named_dishes, other_place, unknown_place
@@ -581,7 +581,7 @@ def _which(items: list[dict]) -> str:
     return f"{', '.join(names[:-1])} or {names[-1]}"
 
 
-async def _confirm(mcp: Client, history: list[dict], emit: Emit, changed: str) -> dict | None:
+async def _confirm(mcp: Client, history: list[dict], emit: Emit, changed: str, lead: str = "") -> dict | None:
     """Preview the cart and ask for the yes. `changed` says what has already happened if the preview fails."""
     ok, data, _ = await _call(mcp, "preview_order", {}, emit)
     if not ok:  # the cart did change, so saying it was left alone would be wrong
@@ -589,8 +589,9 @@ async def _confirm(mcp: Client, history: list[dict], emit: Emit, changed: str) -
                             f"{data.get('message', 'Please ask me to review it again.')} Nothing was ordered.", emit)
         return None
     heads_up = await asyncio.to_thread(_heads_up, history, data)
-    await _show(data, emit, heads_up)
-    await _say(history, _question(data, heads_up, history[_last_user(history)]["content"]), emit)
+    await _show(data, emit, lead, heads_up)
+    question = _question(data, heads_up, history[_last_user(history)]["content"])
+    await _say(history, f"{lead} {question}".strip(), emit)
     return {"confirmation_id": data["confirmation_id"], "preview": data}
 
 
@@ -653,22 +654,36 @@ def _blocked(token: str, said: str, arguments: dict, search: dict, error: str) -
     """A dish was refused for price or time. Either something the user asked for still fits (a hint for the model
     to use it), or nothing does (checked options for the user, and a line saying what did not fit)."""
     dish_id = str(arguments.get("dish_id", "")).strip().upper()
+    replaces = str(arguments.get("replace_dish_id") or "").strip().upper() or None
     with session_scope() as db:
         user = users.authenticate(db, token)
         cart = db.get(Cart, user.id)
         dish = db.get(Dish, dish_id)
         if not dish:
             return [], "", ""
-        given = arguments.get("quantity") if isinstance(arguments.get("quantity"), int) else 1
+        leaving = next((i for i in cart.items if i.dish_id == replaces), None)  # a swap: this one goes
+        given = arguments.get("quantity") if isinstance(arguments.get("quantity"), int) else None
+        given = given or (leaving.quantity if leaving else 1)  # a swap keeps the old quantity
         held = next((i.quantity for i in cart.items if i.dish_id == dish_id), 0)
         quantity = given if arguments.get("set_quantity") else held + given
         names = [n for n in named_dishes(said) if all(word in dish.name.lower() for word in n.split())]
-        if not names and BACK_REFERENCE.search(said):
+        if not names and not leaving and BACK_REFERENCE.search(said):
             names = [dish.name.lower()]
+        min_spice, max_spice = search.get("min_spice"), search.get("max_spice")
+        if leaving and (way := swap.spice_direction(said)) < 0:
+            max_spice = min(leaving.dish.spice_level - 1, 5 if max_spice is None else max_spice)
+        elif leaving and way > 0:
+            min_spice = max(leaving.dish.spice_level + 1, min_spice or 0)
         want = options.Want(quantity=max(1, quantity), dishes=names, dish_id=dish_id, cuisine=search.get("cuisine"),
-                            min_spice=search.get("min_spice"), max_spice=search.get("max_spice"))
+                            min_spice=min_spice, max_spice=max_spice, replaces=replaces if leaving else None)
         offered = options.find(db, user, want, cart.max_total, cart.max_eta_minutes)
-        hint = "" if offered or not names else options.fitting(db, user, want, cart.max_total, cart.max_eta_minutes)
+        hint = ""
+        if leaving and not offered:
+            if fits := options.swaps(db, user, want, cart.max_total, cart.max_eta_minutes):
+                hint = (f" This fits every limit: {fits[0]['name']}, dish_id {fits[0]['dish_id']}; add it with "
+                        f"replace_dish_id {replaces}.")
+        elif names and not offered:
+            hint = options.fitting(db, user, want, cart.max_total, cart.max_eta_minutes)
         what = f"{want.quantity} × {dish.name}"
         if HINDI.search(said):
             why = (f"{what} ₹{cart.max_total} ke andar nahi aata" if error == "over_max_total" else
@@ -677,6 +692,99 @@ def _blocked(token: str, said: str, arguments: dict, search: dict, error: str) -
             why = (f"{what} doesn't fit your ₹{cart.max_total} limit" if error == "over_max_total" else
                    f"{what} can't arrive within {cart.max_eta_minutes} minutes")
         return offered, hint, why
+
+
+def _hold_swap(leaving: dict, arguments: dict, said: str) -> str:
+    """Keep a swap a swap: the dish the user named goes, in one step, for one that fits what they asked.
+
+    Fills in what the model left out. Returns why the call must not run, or "".
+    """
+    old = leaving["dish_id"]
+    dish_id = str(arguments.get("dish_id", "")).strip().upper()
+    if dish_id == old:
+        if arguments.get("quantity") == 0:
+            return f"Not removed: swap it in one step, by adding the new dish with replace_dish_id {old}."
+        return ""
+    with session_scope() as db:
+        dish = db.get(Dish, dish_id)
+        if dish and not arguments.get("replace_dish_id") and swap.is_the_extra(said, dish.name):
+            return ""
+        arguments["replace_dish_id"] = old
+        if not swap.QUANTITY_SAID.search(said):
+            arguments.pop("quantity", None)  # the server then keeps the old quantity
+        if not dish:
+            return ""
+        if dish.restaurant_id != leaving["restaurant_id"] and not other_place(said, leaving["restaurant_name"]):
+            return (f"Not added: a swap stays with {leaving['restaurant_name']} ({leaving['restaurant_id']}). Search "
+                    "that restaurant_id, or ask the user before changing restaurant.")
+        way = swap.spice_direction(said)
+        if way and (dish.spice_level - leaving["spice_level"]) * way <= 0:
+            degree = "milder" if way < 0 else "spicier"
+            return (f"Not added: {dish.name} is spice {dish.spice_level} of 5, not {degree} than {leaving['name']} "
+                    f"({leaving['spice_level']} of 5).")
+    return ""
+
+
+def _find_swap(token: str, item: dict, way: int, names: list[str]) -> tuple[dict | None, list[dict], str]:
+    """(the dish to swap in, or checked options when none fits every limit, and the limits in words)."""
+    with session_scope() as db:
+        user = users.authenticate(db, token)
+        cart = db.get(Cart, user.id)
+        want = options.Want(quantity=item["quantity"], dishes=names, replaces=item["dish_id"],
+                            max_spice=item["spice_level"] - 1 if way < 0 else None,
+                            min_spice=item["spice_level"] + 1 if way > 0 else None)
+        if fits := options.swaps(db, user, want, cart.max_total, cart.max_eta_minutes):
+            return fits[0], [], ""
+        limits_on = " and ".join(([f"your ₹{cart.max_total} limit"] if cart.max_total is not None else [])
+                                 + ([f"{cart.max_eta_minutes} minutes"] if cart.max_eta_minutes is not None else []))
+        return None, options.find(db, user, want, cart.max_total, cart.max_eta_minutes), limits_on
+
+
+async def _swap_for(mcp: Client, held: dict, way: int, names: list[str], history: list[dict], emit: Emit,
+                    token: str) -> dict | None:
+    """"Swap the paneer for something less spicy": code finds a dish that fits every limit and makes the swap.
+
+    `held` is the cart line that goes, with its restaurant. The cart changes only if the server accepts the new dish.
+    """
+    hindi = bool(HINDI.search(history[_last_user(history)]["content"]))
+    pick, offered, limits_on = await asyncio.to_thread(_find_swap, token, held, way, names)
+    degree = "milder" if way < 0 else "spicier"
+    if pick:
+        ok, data, _ = await _call(mcp, "add_to_cart",
+                                  {"dish_id": pick["dish_id"], "replace_dish_id": held["dish_id"]}, emit)
+        if not ok:
+            await _say(history, f"I left your cart as it was. {data.get('message', 'I could not do that.')}", emit)
+            return None
+        old, new = f"{held['name']} (spice {held['spice_level']}/5)", f"{pick['name']} (spice {pick['spice_level']}/5)"
+        lead = f"{old} ki jagah {new} rakh diya hai." if hindi else f"I swapped {old} for {new}."
+        return await _confirm(mcp, history, emit, f"I swapped {held['name']} for {pick['name']},", lead)
+    if offered:
+        blocked = f"Nothing {degree} fits {limits_on}" if limits_on else f"No {degree} dish fits as asked"
+        whole, brief = options.told(offered, hindi, blocked)
+        await emit({"type": "options", "options": offered, "brief": brief})
+        await _say(history, whole, emit)
+        return {"options": offered, "listed": True}
+    await _say(history, f"I kept your cart as it was: {held['restaurant_name']} has nothing {degree} than "
+                        f"{held['name']} (spice {held['spice_level']}/5) that fits your diet, allergies and limits. "
+                        "Should I look at other restaurants?", emit)
+    return None
+
+
+def _ask_which(change: swap.Change, items: list[dict], hindi: bool) -> str:
+    """The one question when the dish the user named is not in the cart."""
+    if len(items) > 1:
+        if hindi:
+            return (f"Aapke cart mein {change.phrase} nahi hai, isliye maine kuch nahi badla. Aapka matlab kaunsa "
+                    f"tha: {_which(items)}?")
+        return f"Your cart has no {change.phrase}, so I haven't changed anything. Which did you mean: {_which(items)}?"
+    name = items[0]["name"]
+    if hindi:
+        verb = "badalna" if change.kind == "swap" else "hatana"
+        return (f"Aapke cart mein {change.phrase} nahi hai, isliye maine kuch nahi badla. Kya aap {name} {verb} "
+                "chahte hain?")
+    verb = "swap" if change.kind == "swap" else "remove"
+    return (f"Your cart has no {change.phrase}, so I haven't changed anything. Did you want to {verb} the {name} "
+            "instead?")
 
 
 async def _offer(token: str, said: str, search: dict, history: list[dict], emit: Emit) -> dict | None:
@@ -826,6 +934,11 @@ def _raise_limits(token: str, raised: dict) -> None:
         cart_service.apply_constraints(cart_service.lock_cart(db, user.id), raise_limits=True, **raised)
 
 
+def _cart_now(token: str) -> dict:
+    with session_scope() as db:
+        return cart_service.view_cart(db, users.authenticate(db, token)).model_dump()
+
+
 def _cart_facts(token: str) -> tuple[int | None, list[str]]:
     """The profile budget, and the names of the dishes in the cart."""
     with session_scope() as db:
@@ -863,7 +976,8 @@ async def _search(mcp: Client, arguments: dict, history: list[dict], caps: dict,
 
 
 async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dict,
-                 caps: dict, new_cart: bool, token: str, note: str = "", browsing: bool = False) -> dict | None:
+                 caps: dict, new_cart: bool, token: str, note: str = "", browsing: bool = False,
+                 leaving: dict | None = None) -> dict | None:
     """The agent loop. Returns what is now waiting for the user's yes, if anything."""
     # A question about what there is must not change the cart or start an order.
     withheld = {"place_order", "add_to_cart", "preview_order", "cancel_order"} if browsing else {"place_order"}
@@ -960,9 +1074,16 @@ async def _think(mcp: Client, model, history: list[dict], emit: Emit, usage: dic
                 elif name == "search_restaurants":
                     ok, data, text, arguments = await _search(mcp, arguments, history, caps, token, emit)
                     empty_search = arguments if ok and not data["restaurants"] else None
+                elif name == "add_to_cart" and leaving and (
+                        refusal := await asyncio.to_thread(_hold_swap, leaving, arguments, said)):
+                    ok, data, text = False, {}, refusal
+                    await emit({"type": "tool_call", "name": name, "arguments": arguments})
+                    await emit({"type": "tool_result", "name": name, "ok": False, "result": {"message": refusal}})
                 else:
                     ok, data, text = await _call(mcp, name, arguments, emit)
                 if name == "add_to_cart" and ok:
+                    if leaving and arguments.get("replace_dish_id") == leaving["dish_id"]:
+                        leaving = None  # swapped: a further add is an ordinary add
                     empty_search, blocked = None, []
                 elif name == "add_to_cart" and data.get("error") in ("over_max_total", "over_max_eta"):
                     blocked, hint, why_blocked = await asyncio.to_thread(
@@ -1079,6 +1200,12 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                 pending = await _place(mcp, waiting, history, emit)
             elif answer == "unsure":
                 pending = await _ask_again(waiting, history, emit)
+            elif waiting.get("swap") and consent.read(message) == "no":
+                pending = None
+                await _say(history, "Okay, your cart is unchanged.", emit)
+            elif waiting.get("swap") and consent.read(message) == "yes":
+                asked = waiting["swap"]
+                pending = await _swap_for(mcp, asked["held"], asked["way"], asked["names"], history, emit, token)
             elif answer == "no":
                 pending = None
                 await _say(history, "Okay, your order stands." if "cancel_order_id" in waiting
@@ -1097,17 +1224,40 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                     await emit({"type": "error", "message": refusal})
                 else:
                     count = _asked_quantity(message)
+                    about_it = bool(count or CHANGE_IT.fullmatch(message.strip(" .!?।")))
+                    # A dish the diet or allergy rule just took out is gone; asking where it is would be wrong.
+                    change = None if removed else swap.read(message)
                     items = None  # the cart, looked at only when the message refers to it
-                    if count or CHANGE_IT.fullmatch(message.strip(" .!?।")):
+                    if about_it:
                         ok, cart, _ = await _call(mcp, "view_cart", {}, emit)
                         items = cart["items"] if ok else None
+                    elif change:  # only to see which line is meant; the model or the swap makes its own tool calls
+                        cart = await asyncio.to_thread(_cart_now, token)
+                        items = cart["items"]
+                    meant = swap.matching(change, items) if change and items else []
+                    held = None  # the cart line a swap takes out, with its restaurant
+                    if change and change.kind == "swap" and len(meant) == 1:
+                        held = meant[0] | {"restaurant_id": cart["restaurant_id"],
+                                           "restaurant_name": cart["restaurant_name"]}
+                    way = swap.spice_direction(message)
 
-                    if items and len(items) > 1:
+                    if about_it and items and len(items) > 1:
                         what = f"should be {count}" if count else "do you mean"
                         await _say(history, f"Which one {what}: {_which(items)}?", emit)
                     elif count and items:
                         pending = await _set_quantity(mcp, items[0], count, history, emit, token)
-                    elif items == [] and len(history) == 1:
+                    elif change and items and not meant:  # they named something the cart does not have
+                        await _say(history, _ask_which(change, items, bool(HINDI.search(message))), emit)
+                        if len(items) == 1 and change.kind == "swap" and way and swap.left_to_genie(change):
+                            line = items[0] | {"restaurant_id": cart["restaurant_id"],
+                                               "restaurant_name": cart["restaurant_name"]}
+                            pending = {"swap": {"held": line, "way": way, "names": named_dishes(change.incoming)}}
+                    elif len(meant) > 1:
+                        await _say(history, f"Which one do you mean: {_which(meant)}?", emit)
+                    elif held and way and swap.left_to_genie(change):
+                        names = named_dishes(change.incoming)
+                        pending = await _swap_for(mcp, held, way, names, history, emit, token)
+                    elif about_it and items == [] and len(history) == 1:
                         await _say(history, f"Your cart is empty, so there is nothing to make {count} of yet. What "
                                             "would you like?" if count else "Your cart is empty. What would you like?",
                                    emit)
@@ -1123,8 +1273,12 @@ async def run_turn(*, user_id: str, token: str, message: str, model, mcp_url: st
                                      f"{removed} Do not add it back.")
                         if ASKS_FOR_USUAL.search(message):
                             note += await asyncio.to_thread(_usual_note, token, message)
+                        if held:
+                            note += (f"\n\nThe user is changing {held['name']} (dish_id {held['dish_id']}) at "
+                                     f"{held['restaurant_name']} ({held['restaurant_id']}). Add what replaces it with "
+                                     f"replace_dish_id {held['dish_id']}, then call preview_order.")
                         pending = await _think(mcp, model, history, emit, usage, caps, new_cart, token, note,
-                                               is_browsing(message))
+                                               is_browsing(message), held)
 
     await asyncio.to_thread(_save, user_id, _trim(history), pending)
     return usage | {"checks": await asyncio.to_thread(_checks, token)}

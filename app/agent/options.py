@@ -53,6 +53,7 @@ class Want:
     min_spice: int | None = None
     max_spice: int | None = None
     dish_id: str | None = None  # the dish that did not fit, when there was one
+    replaces: str | None = None  # in a swap, the cart dish that leaves: it is neither priced nor offered again
 
 
 @dataclass
@@ -66,21 +67,43 @@ def _named(dish: Dish, names: list[str]) -> bool:
     return not names or any(all(word in dish.name.lower() for word in n.split()) for n in names)
 
 
+def _rows(db: Session, user: UserCtx, cart: Cart, want: Want) -> tuple[list[_Row], int]:
+    """(every dish that could be ordered next to what stays in the cart, what that already costs)."""
+    diet, allergens = cart_service.effective_limits(user, cart)
+    leaving = next((item.dish for item in cart.items if item.dish_id == want.replaces), None)
+    # Items already in the cart stay: an option must fit around them, from the same restaurant.
+    others = [item for item in cart.items if item.dish_id not in (want.dish_id, want.replaces)]
+    base = sum(item.dish.price * item.quantity for item in others)
+    prep = max((item.dish.prep_minutes for item in others), default=0)
+    # A swap stays with the restaurant of the dish it replaces.
+    here = leaving.restaurant_id if leaving else others[0].dish.restaurant_id if others else None
+    # A dessert does not stand in for a main dish.
+    no_sweets = leaving is not None and (taste.levels(leaving.name)[0] or 0) < 2
+
+    query = select(Dish, Restaurant).join(Restaurant).where(Restaurant.city == user.city).order_by(Dish.id)
+    return [_Row(r, d, catalog.eta_for(user, r, max(d.prep_minutes, prep)))
+            for d, r in db.execute(query).all()
+            if (here is None or r.id == here) and catalog.unavailable_reason(user, r) is None
+            and not (leaving and d.id == leaving.id) and not (no_sweets and (taste.levels(d.name)[0] or 0) >= 2)
+            and rules.violation(d, diet, allergens) is None and not taste.sweeter_than(d.name, cart.max_sweet)], base
+
+
+def swaps(db: Session, user: UserCtx, want: Want, max_total: int | None, max_eta: int | None) -> list[dict]:
+    """Dishes that can take the place of `want.replaces` inside every limit, best rated first."""
+    rows, base = _rows(db, user, db.get(Cart, user.id), want)
+    fits = [r for r in rows if _named(r.dish, want.dishes)
+            and (want.min_spice is None or r.dish.spice_level >= want.min_spice)
+            and (want.max_spice is None or r.dish.spice_level <= want.max_spice)
+            and (max_total is None or base + r.dish.price * want.quantity <= max_total)
+            and (max_eta is None or r.eta <= max_eta)]
+    return [{"dish_id": r.dish.id, "name": r.dish.name, "spice_level": r.dish.spice_level}
+            for r in sorted(fits, key=lambda r: (-r.dish.rating, r.dish.price, r.eta, r.dish.id))]
+
+
 def find(db: Session, user: UserCtx, want: Want, max_total: int | None, max_eta: int | None) -> list[dict]:
     """Up to three options, or none when something already fits as asked (then nothing is impossible)."""
     cart = db.get(Cart, user.id)
-    diet, allergens = cart_service.effective_limits(user, cart)
-    # Items already in the cart stay: an option must fit around them, from the same restaurant.
-    others = [item for item in cart.items if item.dish_id != want.dish_id] if want.dish_id else list(cart.items)
-    base = sum(item.dish.price * item.quantity for item in others)
-    prep = max((item.dish.prep_minutes for item in others), default=0)
-    here = others[0].dish.restaurant_id if others else None
-
-    query = select(Dish, Restaurant).join(Restaurant).where(Restaurant.city == user.city).order_by(Dish.id)
-    rows = [_Row(r, d, catalog.eta_for(user, r, max(d.prep_minutes, prep)))
-            for d, r in db.execute(query).all()
-            if (here is None or r.id == here) and catalog.unavailable_reason(user, r) is None
-            and rules.violation(d, diet, allergens) is None and not taste.sweeter_than(d.name, cart.max_sweet)]
+    rows, base = _rows(db, user, cart, want)
     cuisine = (want.cuisine or "").strip().lower()
 
     def asked(row: _Row) -> bool:
@@ -117,7 +140,8 @@ def find(db: Session, user: UserCtx, want: Want, max_total: int | None, max_eta:
         found.append({"change": change, "say": say + (" (this replaces your cart)" if replaces else ""),
                       "dish_id": row.dish.id, "name": row.dish.name, "restaurant_name": row.restaurant.name,
                       "restaurant_id": row.restaurant.id,
-                      "quantity": count, "total": amount, "eta_minutes": row.eta, "from_dish_id": want.dish_id,
+                      "quantity": count, "total": amount, "eta_minutes": row.eta,
+                      "from_dish_id": want.replaces or want.dish_id,
                       **raised})
 
     def best(candidates: list[_Row], key) -> _Row | None:
@@ -145,7 +169,7 @@ def find(db: Session, user: UserCtx, want: Want, max_total: int | None, max_eta:
         if row:
             add("dish", row, qty)
     wanted_spice = want.min_spice if want.min_spice is not None else want.max_spice
-    if wanted_spice is not None:
+    if wanted_spice is not None and not want.replaces:  # a swap for milder food cannot settle for spicier
         row = best([r for r in pool if affordable(r, qty) and in_time(r) and not spiced(r)],
                    lambda r: (abs(r.dish.spice_level - wanted_spice), -r.dish.rating, total(r, qty)))
         if row:

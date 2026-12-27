@@ -1,0 +1,35 @@
+evals/deployed.py --wait-expiry against https://twiggy-genie-p72j.onrender.com, 27 December 2026 about 19:05 IST, deployed commit 1661bfb. No AI model.
+
+pass  the site answers
+pass  /mcp refuses a caller with no token
+pass  /mcp refuses a made-up token
+pass  exactly the eight tools are offered
+pass  every tool has a typed input schema
+pass  every tool declares its output
+pass  an unknown argument is refused
+pass  one user's cart is invisible to another
+pass  another user's confirmation id is refused
+pass  a previewed order is placed
+pass  another user cannot track it
+pass  another user cannot cancel it
+pass  tracking returns the order
+pass  cancelling works before preparation
+pass  veg: a dish that breaks it cannot be added
+pass  veg: search shows only dishes that fit
+pass  dairy: a dish that breaks it cannot be added
+pass  dairy: search shows only dishes that fit
+pass  peanut: a dish that breaks it cannot be added
+pass  peanut: search shows only dishes that fit
+pass  a limit the user stated is enforced
+pass  over the profile budget needs a second yes
+pass  a preview goes stale when the cart changes
+pass  the large cart is above ₹2,000
+pass  above ₹2,000 the first yes is not enough
+pass  a guessed second-yes code is refused
+pass  the second yes places it
+pass  and it can be cancelled
+pass  a preview was made for the expiry check
+waiting 603 s for the first preview to expire
+pass  an expired preview is refused
+
+30 of 30 checks passed against https://twiggy-genie-p72j.onrender.com

@@ -18,6 +18,27 @@ One FastAPI process. REST and MCP are thin wrappers over the same services, so a
 | `app/group_api.py`, `app/services/groups.py` | Group orders from a shared link |
 | `app/agent/` | Genie's loop, model client, chat stream |
 
+Three parts, three jobs:
+
+- **Commerce API** (`app/services`, `app/api.py`) owns the data and every rule: what a user may be shown, what may go in a cart, what a total is and when an order may be written.
+- **MCP server** (`app/mcp_server.py`) is the door for any assistant. It turns a bearer token into one user, offers eight typed tools and refuses arguments it does not know. It holds no rule of its own.
+- **Genie** (`app/agent`) is a client of that MCP server, over HTTP, with the signed-in user's own token. It decides what to search and what to say. It cannot do anything an outside client could not, and one thing less: its model is never given `place_order`.
+
+## Identity and isolation
+
+Passwords are hashed with Argon2. A token is 32 random bytes, stored only as a SHA-256 hash, and expires after 60 days. `/mcp` answers 401 without a valid one. No tool or endpoint takes a user id: the user comes from the token, and every cart, order, confirmation and chat query is filtered by it. Another user's order id or confirmation id behaves like one that does not exist.
+
+## What persists across turns
+
+| Stated | Kept where | Until |
+|---|---|---|
+| Profile diet, allergens, budget | profile | edited |
+| An allergy said in chat or passed to a tool | the user's cart row | it stays |
+| A stricter diet, a price or time limit for this order | the user's cart row | the order is placed or the cart is cleared |
+| The conversation and the preview waiting for a yes | `chat_states`, `confirmations` | new chat, or ten minutes for a preview |
+
+A filter passed to `search_restaurants` (`max_price`, `max_eta_minutes`, cuisine, spice) narrows that search and is forgotten, so looking around never restricts a later order. A limit passed to `add_to_cart` or `preview_order` is saved and checked from then on. The server's instructions and tool descriptions say so, because an outside assistant that searched "within 30 minutes" and then previewed without repeating it would get a later delivery.
+
 ## Why the confirmation id lives in code
 
 A prompt saying "always ask first" is advice a model can ignore, and injected text can argue against it. The id is a database row bound to the user, the cart version and the total, with an expiry. `place_order` locks the cart row, checks the row and re-runs every rule. So a made-up, expired, reused or stale id fails, and eight simultaneous calls create one order.
@@ -25,6 +46,10 @@ A prompt saying "always ask first" is advice a model can ignore, and injected te
 An id proves what was previewed, not that a human agreed. Genie closes that gap in two steps. Its model is never given `place_order`; code calls it only when the message right after a preview is a plain yes. And a successful `preview_order` ends the model's turn: code writes the confirmation question from the server's numbers, so "yes" cannot be answering something else the model asked. "ok" or "sure" is asked again, because it can also mean "I see". With outside MCP clients, consent depends on the client; we mark the tool destructive and describe the rule, and we cannot verify it.
 
 Over budget, above ₹2,000, or with an allergy the data does not track, the first `place_order` is refused and returns a random `override_code`. The order goes through only when that code comes back. A plain `confirm=true` flag was not enough: a client could send it on the first try, or two parallel calls could race past the check.
+
+## One order, once
+
+`place_order` runs in one database transaction. It locks the user's cart row, so a second call waits; checks that the confirmation is this user's, unused, unexpired and made for this cart version and total; runs every rule again against the current menu and opening hours; writes the order; and marks the confirmation used. Two calls at once therefore place one order, and the second is told the id was already used. A cart edit bumps the version, so an earlier preview cannot place a changed cart.
 
 ## Group orders
 
@@ -39,7 +64,14 @@ A group order is its own set of rows beside the cart, so ordering alone did not 
 
 ## Ask or act
 
-Genie acts when it has something to search with, and states what it assumed. It asks one question when there is no food, cuisine or limit at all, or when "it" could mean more than one thing. This part is prompt guidance; nothing unsafe depends on it.
+Genie acts when it has something to search with, and states what it assumed. It asks one question when there is no food, cuisine or limit at all, or when "it" could mean more than one thing. Much of this is prompt guidance; nothing unsafe depends on it.
+
+Changing a dish already in the cart is the exception, because a real model got it wrong: it replaced a dosa when asked to "swap the paneer", which was not there. `app/agent/swap.py` now reads which dish the user named:
+
+- not in the cart, or two dishes match: one question, and the cart is left alone;
+- "something less spicy" from the same restaurant: code picks it, swaps in one `add_to_cart` call and shows a new preview, with no model call;
+- anything more specific: the model picks what comes in, while code fixes what goes out, keeps the quantity and the restaurant, and refuses a dish that is not milder when milder was asked;
+- nothing fits: the original dish stays, and the options offered are computed without it.
 
 ## No agent framework
 
@@ -94,7 +126,11 @@ Asked for paneer biryanis where no open restaurant served them, the model put a 
 
 One cart per user, one restaurant per cart. Order items copy name and price, so history does not change. Tokens are random and stored as SHA-256 hashes; passwords use Argon2.
 
-**Order status** is computed from the time since placing and the order's own estimate (times `SIM_SPEED`), so there is no background worker to die on a sleeping host.
+**Order status** is computed from the time since placing and the order's own estimate (times `SIM_SPEED`), so there is no background worker to die on a sleeping host. `GET /api/orders/{id}/events` streams it to the chat and Orders pages as Server-Sent Events, checking every three seconds and sending a message only on a change; the page reconnects if the stream drops.
+
+## When the model is unavailable
+
+Genie calls the model through the OpenAI-compatible endpoint. The first try on the main model does not wait: on a rate limit, a server error, a timeout or a lost connection it goes to the backup model, which retries twice, and the main model is left alone for the next minute. A rejected key is not retried. If no model answers, the chat says what happened and that ordering from the Restaurants page still works, which it does, as does `/mcp`: neither uses a model.
 
 ## Load
 
