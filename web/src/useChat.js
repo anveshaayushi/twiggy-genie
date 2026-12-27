@@ -36,6 +36,8 @@ function reduce(turn, event, rev) {
       return { ...turn, preview: { ...clean(event.preview), notes: event.notes ?? [], rev } };
     case "order":
       return { ...turn, order: event.order };
+    case "options": // checked ways to get what was asked; `brief` is the reply without its numbered list
+      return { ...turn, options: event.options, brief: event.brief ?? turn.brief };
     case "suggestions":
       return { ...turn, picks: event.picks, brief: event.brief };
     case "done": {

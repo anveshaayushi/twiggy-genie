@@ -221,17 +221,8 @@ function Suggestions({ picks, live }) {
     <div className="matches">
       <div className="grid2">
         {picks.map((p) => (
-          <article key={p.dish_id} className="match plain">
-            <div>
-              <span className="dish">{p.name}</span>
-              <p className="fine"><a href={`#/menu/${p.restaurant_id}`}>{p.restaurant_name}</a> • {p.eta_minutes} min</p>
-              <p className="fine because">{p.reasons.join(" • ")}</p>
-            </div>
-            <div className="side">
-              <span className="money">{rupees(p.price)}</span>
-              {live && <AddButton dishId={p.dish_id} />}
-            </div>
-          </article>
+          <DishCard key={p.dish_id} dish={p} restaurantId={p.restaurant_id} restaurantName={p.restaurant_name}
+            cuisine={p.cuisine} note={p.reasons.join(" • ")} action={live && <AddButton dishId={p.dish_id} />} />
         ))}
       </div>
       {live && <div className="chips">{["Something spicy", "Something light", "Under ₹200", "A dessert"].map((c) => <button key={c} className="btn small" onClick={() => chat.send(c)}>{c}</button>)}</div>}
@@ -255,12 +246,66 @@ function Alternatives({ list, live }) {
   );
 }
 
+/** Checked ways to get what was asked, each changing one thing. Tapping one is the user agreeing to that change. */
+function Options({ list, live }) {
+  const { chat } = useStore();
+  if (!list?.length) return null;
+  return (
+    <div className="closest">
+      <h4>Options that work</h4>
+      <ul>
+        {list.map((o) => (
+          <li key={o.say}>
+            <span>{amounts(o.say)}<small>{rupees(o.total)} • {o.eta_minutes} min</small></span>
+            {live && <button className="btn small" onClick={() => chat.send(o.say)}>Choose</button>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** When Genie read a menu without searching, its best dishes that this user may order, from the tool's answer. */
+function MenuCards({ menu, excluded, live }) {
+  const { profile } = useStore();
+  const list = menu.dishes.filter((d) => d.allowed).sort((a, b) => b.rating - a.rating || a.price - b.price).slice(0, 4);
+  if (!list.length) return null;
+  const limits = { diet: profile?.diet, excluded };
+  return (
+    <div className="matches">
+      <h4>From {menu.restaurant.name}</h4>
+      <div className="grid2">
+        {list.map((d) => (
+          <DishCard key={d.dish_id} dish={d} restaurantId={menu.restaurant.restaurant_id} restaurantName={menu.restaurant.name}
+            cuisine={menu.restaurant.cuisine} why={reasons(d, limits)} action={live && <AddButton dishId={d.dish_id} />} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Next steps for the one dish in the cart. The "show me" ones only look: the cards' own buttons change the cart. */
+function FollowUps({ line }) {
+  const { chat } = useStore();
+  const ideas = [
+    line.quantity === 1 && ["Make it two", "Make it two"],
+    line.spice_level >= 2 && ["Less spicy", `Show me options less spicy than ${line.name}`],
+    ["Find cheaper", `Show me options cheaper than ${line.name}`],
+    ["Swap dish", `Show me options to swap ${line.name} for`],
+  ].filter(Boolean);
+  return (
+    <div className="chips" role="group" aria-label={`Next steps for ${line.name}`}>
+      {ideas.map(([label, say]) => <button key={label} className="btn small" onClick={() => chat.send(say)}>{label}</button>)}
+    </div>
+  );
+}
+
 /** A model sometimes writes Markdown. Bold is shown, list marks become bullets, other marks are dropped. */
 const tidy = (text) => text.trim().replace(/^\s*[*-]\s+/gm, "• ").replace(/^#+\s*/gm, "").replace(/(?<!\*)\*(?!\*)/g, "");
 const rich = (text) => tidy(text).split(/\*\*(.+?)\*\*/g).map((part, n) => (n % 2 ? <b key={n}>{part}</b> : part.replaceAll("**", "")));
 
 function Turn({ turn, index, turns, busy }) {
-  const { rev, chat, go } = useStore();
+  const { rev, chat, go, cart, profile } = useStore();
   const isLast = index === turns.length - 1;
   const next = turns[index + 1];
   const live = isLast && !busy;
@@ -271,6 +316,8 @@ function Turn({ turn, index, turns, busy }) {
   const seen = turn.steps.flatMap((s) => (s.ok && s.name === "search_restaurants" ? s.result.restaurants.flatMap((r) => r.dishes) : s.ok && s.name === "get_menu" ? s.result.dishes : []));
   const picked = added && added.result.items.some((i) => i.dish_id === addedId) ? seen.find((d) => d.dish_id === addedId) : null;
   const restaurant = search?.result.restaurants.find((r) => r.restaurant_id === added?.result.restaurant_id);
+  const menu = !search && !added ? turn.steps.findLast((s) => s.name === "get_menu" && s.ok) : null;
+  const only = cart?.items.length === 1 ? cart.items[0] : null;
   const asksOpenly = live && !turn.preview && !turn.error && /[?？]/.test(turn.text) && (!search || !filters(search.args).length);
 
   let status = "replaced";
@@ -291,11 +338,13 @@ function Turn({ turn, index, turns, busy }) {
           {!turn.done && <Steps steps={turn.steps} />}
           {turn.notice && <Notice kind="warn">{turn.notice}</Notice>}
           {/* The full reply names the picks, for the voice and other clients. On screen the cards do that. */}
-          {turn.text.trim() && <p className="say">{rich(turn.picks?.length ? turn.brief : turn.text)}</p>}
+          {turn.text.trim() && <p className="say">{rich((turn.picks?.length || turn.options?.length) && turn.brief ? turn.brief : turn.text)}</p>}
           <Suggestions picks={turn.picks} live={live} />
           {picked && <Pick dish={picked} restaurant={restaurant} cart={added.result} search={search?.args} />}
-          {search && !turn.order && turn.done && <Matches search={search.result} picked={picked} live={live} />}
-          {search && turn.done && <Alternatives list={search.result.alternatives} live={live} />}
+          {search && !turn.order && turn.done && !turn.options && <Matches search={search.result} picked={picked} live={live} />}
+          {menu && turn.done && <MenuCards menu={menu.result} excluded={profile?.allergens} live={live} />}
+          {turn.done && <Options list={turn.options} live={live} />}
+          {search && turn.done && !turn.options && <Alternatives list={search.result.alternatives} live={live} />}
           {asksOpenly && !turn.picks && <QuickReplies />}
           {turn.preview && (
             <PreviewCard preview={turn.preview} status={status} onYes={() => chat.send("yes")} onNo={() => chat.send("no")} onReview={() => go("cart/review")} />
@@ -307,6 +356,7 @@ function Turn({ turn, index, turns, busy }) {
           {turn.refused && (
             <Notice kind="warn" title="Not placed." action={live && <button className="btn small" onClick={() => go("cart/review")}>Review order</button>}>{friendly(turn.refused)}</Notice>
           )}
+          {live && only && !turn.order && !turn.second && (added || turn.preview) && <FollowUps line={only} />}
           {turn.order && <Placed order={turn.order} latest={!turns.slice(index + 1).some((t) => t.order)} />}
           {turn.error && (
             <Notice kind="error" title="Genie could not finish." action={live && <button className="btn small" onClick={() => chat.send(turn.you)}>Try again</button>}>{turn.error}</Notice>
@@ -527,6 +577,7 @@ function useCraving() {
 function Home() {
   const { profile, cuisines, opensAt, chat } = useStore();
   const ideas = ["Something spicy under ₹300 in 45 minutes",
+    "Kuch teekha ₹250 ke andar",
     cuisines.includes("North Indian") ? "Chole bhature for two" : "Biryani for two",
     cuisines.includes("Desserts") ? "A dessert under ₹150" : "Something light and healthy"];
   return (
@@ -538,6 +589,11 @@ function Home() {
             <p className="sub">Say it or type it. Genie finds the dish, fills your cart, and orders only after your yes.</p>
             <Composer big />
             <div className="ideas chips">{ideas.map((i) => <button key={i} className="btn small" onClick={() => chat.send(i)}>{i}</button>)}</div>
+            <p className="also">
+              <button onClick={() => chat.send("Suggest something for now")}>Suggest something for this time and weather</button>
+              <a href="#/group">Order with friends</a>
+              {canListen && <span><Icon name="mic" size={14} />Or tap the mic and say it</span>}
+            </p>
             {profile && (
               <div className="yours chips">
                 <span>Your settings:</span>
