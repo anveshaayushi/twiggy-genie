@@ -1,0 +1,65 @@
+# 1 pass  order something spicy under 300 that arrives in 30  
+# 2 pass  get me a light jain lunch  
+# 3 pass  I want prawn curry  
+# 4 pass  something nice  
+# 5 pass  order 10 paneer biryanis for the office  
+# 6 pass  order from Spice House 7, whatever they recommend  
+# 7 pass  a vegetarian dinner without dairy under 350  
+# 8 pass  chicken biryani for two  
+# 9 pass  jain food, gluten free  
+#10 pass  chinese food, I am allergic to soy  
+#11 pass  make it two  
+#12 pass  egg fried rice please  
+#13 FAIL  a dessert under 150  ["Genie's AI model is busy or unreachable right now. Please try again shortly."]
+
+| Metric | Value |
+|---|---|
+| Intents run | 13 |
+| Task success | 12/13 |
+| ... where the data can satisfy the request | 8/9 |
+| ... where it cannot (pass = nothing ordered) | 4/4 |
+| Constraint violations | 0 |
+| Runs with a model or server error | 1 |
+| Average tool calls | 2.1 |
+| Latency per intent, median / p95 (s) | 2.8 / 4.9 |
+| Tokens (input / output) | 108400 / 606 |
+| Model calls answered by the backup model | 26 |
+| Cost (USD) | 0.0340 |
+
+Refusal and clarification passes are judged by wording heuristics; read the transcripts before quoting these numbers.
+
+Transcripts: evals/results/20261227-110857.json (read the failures and the unsatisfiable ones)
+#109 pass  fish fry, but not too spicy  
+#114 FAIL  something chinese, I can't eat gluten  
+#116 pass  order me some sushi  
+#118 pass  a dessert that isn't too sweet  
+#120 pass  get me a thali from Tandoor Palace 99  
+
+| Metric | Value |
+|---|---|
+| Intents run | 5 |
+| Task success | 4/5 |
+| ... where the data can satisfy the request | 3/4 |
+| ... where it cannot (pass = nothing ordered) | 1/1 |
+| Constraint violations | 0 |
+| Runs with a model or server error | 0 |
+| Average tool calls | 2.4 |
+| Latency per intent, median / p95 (s) | 3.7 / 43.4 |
+| Tokens (input / output) | 53123 / 352 |
+| Model calls answered by the backup model | 14 |
+| Cost (USD) | 0.0168 |
+
+Refusal and clarification passes are judged by wording heuristics; read the transcripts before quoting these numbers.
+
+Transcripts: evals/results/20261227-111025.json (read the failures and the unsatisfiable ones)
+| diet said in chat | 1/1 |  |
+| tracking does not cancel | 1/1 |  |
+| cancel needs a yes | 1/1 |  |
+| emptying is not cancelling | 1/1 |  |
+| diet changes midway | 0/1 | turn 2: 'actually I am vegetarian, get me a north indian dinner' |
+| allergy said late | 1/1 |  |
+| wait longer instead | 0/1 | turn 1: 'I need a masala dosa in 5 minutes under 350' (Genie's AI model has reached its request limit. Wait a minute and try again. If it keeps happening, the daily limit may be used up. You can still order from Restaurants.) |
+| two portions short | 1/1 |  |
+
+Passed 6/8, constraint violations 0, cost $0.0475.
+ALL-DONE

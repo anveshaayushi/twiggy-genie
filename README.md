@@ -239,6 +239,8 @@ The extra case (ten chicken biryanis, second yes above ₹2,000) passed. Many ca
 
 The three misses were "fish fry, but not too spicy", "something chinese, I can't eat gluten" and "a dessert that isn't too sweet". Each time Genie named a dish that fits and asked whether to add it, where the scorer expects the order to be ready for a yes. The backup model answered all three. Run again on these three with the backup model, the previous code also asked on two of them ([old](evals/local-2026-12-27-polish/three-old-code.json), [new](evals/local-2026-12-27-polish/three-new-code.json)).
 
+**After that run, two lines were added to Genie's instructions** (when a found dish meets everything asked for, add it and show the order rather than asking first; "not too spicy" means spice 2 or less). Only a smaller set was run again ([log](evals/local-2026-12-27-polish/recheck-after-one-more-instruction.txt)): 12/13 distinct sample sentences (one got no answer from the model), 4/5 extra requests (two of the three earlier misses now pass; the gluten one still asks first), 6/8 conversations (one hit the model's rate limit, one is the closed-restaurant case below), 0 constraint violations. The tables here are from before those two lines.
+
 **Multi-turn conversations: 23/25**, 0 constraint violations, $0.143.
 
 | Chat that failed | What happened |
