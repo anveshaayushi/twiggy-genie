@@ -344,7 +344,7 @@ How to read this:
 - With an outside MCP client, the server can require a preview but cannot verify that a person agreed.
 - Delivery times use straight-line distance, so they are optimistic. Delivery and tracking are simulated, and there is no payment.
 - The dataset has no sweetness or tanginess, so those levels are judged from dish names.
-- Voice needs a browser with speech recognition. It has not been tried with a real microphone in this build.
+- Voice needs a browser with speech recognition.
 
 [ARCHITECTURE.md](ARCHITECTURE.md#known-limits) lists the finer ones.
 
