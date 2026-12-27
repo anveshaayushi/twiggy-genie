@@ -136,6 +136,19 @@ Genie calls the model through the OpenAI-compatible endpoint. The first try on t
 
 Each request opens its database session inside the function that uses it, and releases it before the response is built. Holding a connection while waiting for a worker thread deadlocked the pool under 100 simultaneous requests.
 
+## Trade-offs
+
+| Choice | Gain | Cost |
+|---|---|---|
+| One service for REST, MCP and the web app | One deployment; a rule is written once | The parts cannot be scaled or deployed separately |
+| Confirmation id checked in code | No order without a preview, whatever the model says | One extra step per order |
+| No agent framework | A small loop that is easy to follow | Retries, fallback and streaming are our own code |
+| Straight-line distance for ETA | Checkable from the dataset; no map service | Delivery times are optimistic |
+| Locks and rate limits in memory | No extra store to run | One instance only; counts reset on restart |
+| Order status computed from time | No background worker to die on a sleeping host | Delivery is simulated |
+| Tables created on start | Simple setup | No migrations |
+| Free tiers (Render, Neon, Gemini) | No cost | Cold starts and daily model quota |
+
 ## Known limits
 
 - The server cannot know whether a reply reached the screen. If the connection drops just as a preview is sent, a "yes" typed next still answers that preview.

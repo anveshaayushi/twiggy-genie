@@ -15,6 +15,14 @@ Food ordering for AI assistants: a commerce API, a remote MCP server, and Genie,
 3. Add a dish, review the order, and say yes. Nothing is ordered before that.
 4. Watch the tracking, or open **Connect** and use the same account from Claude or Cursor.
 
+## Test logins
+
+| To | Use |
+|---|---|
+| Try the app | Press **Try Genie instantly** on the [live app](https://twiggy-genie-p72j.onrender.com). No password. Demo accounts can order at any hour. |
+| Test the log-in form | `judge@example.com` / `twiggy-judge-2026` (a public test account), or press **Sign up** with any email. Restaurant opening hours apply to signed-up accounts |
+| Use the API or MCP | A token from [Get a test token](#get-a-test-token) |
+
 ## Screens
 
 | Say what you want | Genie suggests, you pick |
@@ -62,6 +70,23 @@ sequenceDiagram
 | Guardrails | Enforced in code: diet, allergens, spend limits, confirmation id, second yes, injected text |
 | Evals | 40 samples, extra requests, multi-turn chats, an outside AI over MCP, 15 scripted scenarios and a model-free attack script |
 | Bonus | Voice in and out, Hinglish, group orders from a link, time and weather suggestions |
+
+## Feature status
+
+| Item | Status |
+|---|---|
+| M1 Auth and profile | Done |
+| M2 Commerce API | Done. ETA uses straight-line distance ([why](#delivery-time)) |
+| M3 MCP server | Done. Python SDK client tried on the live server; Inspector, Claude Code and `mcp-remote` on a local copy |
+| M4 Genie agent | Done |
+| M5 Guardrails in code | Done |
+| M6 Evals | Done. The [results](#results-with-the-real-model) are from before the latest agent changes |
+| G1 Streaming and tool trace | Done |
+| G2 Preference memory ("your usual") | Done |
+| G3 Live tracking | Done, over SSE. Delivery is simulated |
+| Bonus: voice in and out | Done. Needs a browser with speech recognition |
+| Bonus: Hinglish, group orders, time and weather suggestions | Done |
+| Payments and real delivery | Not built |
 
 ## Bonus features, and how to try each
 
@@ -336,6 +361,17 @@ How to read this:
 - The 40 samples use 13 different sentences, spread over different cities and profiles.
 - The live site runs on the model's free tier. When the day's quota is used up, chat messages that need the model answer "request limit reached" until it resets at midnight Pacific time (1:30 pm IST in winter); ordering from the Restaurants page and `/mcp` do not use the model.
 - Cost is worked out from token counts at $0.30 per million input tokens and $2.50 per million output.
+
+## AI usage log
+
+| Part | How AI was used |
+|---|---|
+| Code, tests and docs | Drafted with Claude. Design choices were discussed before building |
+| Web design | Started in Google Stitch; Claude built it in React and later redesigned it full width |
+| Review | A second AI agent that had not seen the code being written attacked the running app; its findings were reproduced, fixed and tested |
+| Inside the product | Gemini reads requests and writes replies. Diet, allergy, budget and confirmation rules are enforced in code |
+
+[NOTES.md](NOTES.md) lists the author's decisions, and what broke and how it was fixed.
 
 ## Known limitations
 
