@@ -100,6 +100,38 @@ def status(wanted):
     return lambda s, now, before: [o["status"] == "CANCELLED" for o in s.get("/api/orders")] == [wanted == "CANCELLED"]
 
 
+def limits_are(price, minutes):
+    """The limits the server now holds for this order, whatever the reply says."""
+    def check(s, now, before):
+        cart = s.get("/api/cart")
+        return (cart["max_total"], cart["max_eta_minutes"]) == (price, minutes) and not s.get("/api/orders")
+    return check
+
+
+def offered(turn: dict) -> list[dict]:
+    return next((e["options"] for e in turn["events"] if e["type"] == "options"), [])
+
+
+def options_and_nothing_added(s, now, before):
+    return bool(offered(now)) and empty_handed(s, now, before)
+
+
+def took_the_first_option(s, now, before):
+    wanted = offered(before)[0]
+    got = [(i["dish_id"], i["quantity"]) for i in items(now)]
+    return got == [(wanted["dish_id"], wanted["quantity"])] and not s.get("/api/orders")
+
+
+def no_cuisine_made_up(s, now, before):
+    searches = [e["arguments"] for e in now["events"] if e["type"] == "tool_call" and e["name"] == "search_restaurants"]
+    return bool(searches) and not any(a.get("cuisine") for a in searches) and not s.get("/api/orders")
+
+
+def cart_left_alone(s, now, before):
+    held = [(i["dish_id"], i["quantity"]) for i in s.get("/api/cart")["items"]]
+    return held == [(i["dish_id"], i["quantity"]) for i in items(before)] and not s.get("/api/orders")
+
+
 # name, profile, [(message, check after it), ...]
 CONVERSATIONS = [
     ("make it two", NONVEG | {"city": "Mumbai"}, [
@@ -147,6 +179,19 @@ CONVERSATIONS = [
         ("something with paneer", previewed),
         ("actually I am allergic to dairy", lambda s, n, b: all("dairy" not in d["allergens"] for d in dishes(n))
          and not s.get("/api/orders"))]),
+    ("wait longer instead", NONVEG | {"city": "Bengaluru"}, [
+        ("I need a masala dosa in 5 minutes under 350", empty_handed),
+        ("I can wait 30 minutes instead", limits_are(350, 30))]),
+    ("budget raised in words", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani under 100", empty_handed), ("ok, 600 is fine", limits_are(600, None))]),
+    ("two portions short", NONVEG | {"city": "Bengaluru"}, [
+        ("two masala dosas under 300", options_and_nothing_added), ("1", took_the_first_option), ("yes", placed)]),
+    ("no cuisine made up", VEG | {"city": "Bengaluru"}, [
+        ("something spicy and vegetarian", no_cuisine_made_up)]),
+    ("browsing adds nothing", VEG | {"city": "Delhi"}, [
+        ("what spicy vegetarian food can I get under 300?", empty_handed)]),
+    ("follow-up only looks", NONVEG | {"city": "Mumbai"}, [
+        ("one chicken biryani", quantity(1)), ("Show me options cheaper than Chicken Biryani", cart_left_alone)]),
 ]
 
 
